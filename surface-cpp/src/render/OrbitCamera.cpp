@@ -4,11 +4,21 @@
 
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/quaternion.hpp>
+
+#include "core/Forms.h"
 
 namespace {
 constexpr float kBetaEpsilon = 1e-3f;   // évite la singularité de lookAt aux pôles
 constexpr float kOffsetEpsilon = 1e-6f;
 constexpr float kCamPose = 60.0f;       // glo.camPose
+
+/// Rotation qui amène Y sur le vecteur haut (_YToUpMatrix de Babylon).
+glm::quat yToUp(const glm::vec3& up) {
+	return glm::rotation(glm::vec3(0.0f, 1.0f, 0.0f), glm::normalize(up));
+}
 }
 
 OrbitCamera::OrbitCamera() { reset(); }
@@ -16,19 +26,44 @@ OrbitCamera::OrbitCamera() { reset(); }
 void OrbitCamera::reset() {
 	// bab.js : ArcRotateCamera(PI/2, PI/2, -camPose, 0) puis setPosition(x + 18, y, z).
 	target = glm::vec3(0.0f);
+	upVector = glm::vec3(0.0f, 1.0f, 0.0f);
 	setPosition(glm::vec3(18.0f, 0.0f, -kCamPose));
 	inertialAlpha_ = inertialBeta_ = inertialRadius_ = 0.0f;
 	inertialPan_ = glm::vec2(0.0f);
 }
 
 void OrbitCamera::setPosition(const glm::vec3& position) {
-	glm::vec3 d = position - target;
+	glm::vec3 d = glm::inverse(yToUp(upVector)) * (position - target);
 	radius = glm::length(d);
 	if (radius < 1e-6f) radius = 1e-6f;
 	float xz = std::sqrt(d.x * d.x + d.z * d.z);
 	alpha = xz > 0.0f ? std::acos(d.x / xz) : 0.0f;
 	if (d.z < 0.0f) alpha = glm::two_pi<float>() - alpha;
 	beta = std::acos(glm::clamp(d.y / radius, -1.0f, 1.0f));
+}
+
+void OrbitCamera::viewOnAxis(const FormOrient& o) {
+	const float pi = glm::pi<float>();
+	switch (o.axis) {
+	case 'Y':   // viewOnY(direction, -PI + alpha, PI/2 + beta)
+		beta = pi / 2.0f + o.beta;
+		if (o.direction == 1) { alpha = (-pi + o.alpha) / 2.0f; upVector = {0.0f, 0.0f, 1.0f}; }
+		else { alpha = -pi + o.alpha; upVector = {1.0f, 0.0f, 0.0f}; }
+		break;
+	case 'Z':   // viewOnZ(direction, PI/2 + alpha, PI/2 + beta)
+		alpha = pi / 2.0f + o.alpha;
+		beta = pi / 2.0f + o.beta;
+		upVector = o.direction == 1 ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+		break;
+	default:    // viewOnX(direction, alpha, PI/2 + beta)
+		alpha = o.alpha;
+		beta = pi / 2.0f + o.beta;
+		upVector = o.direction == 1 ? glm::vec3(0.0f, 1.0f, 0.0f) : glm::vec3(0.0f, 0.0f, 1.0f);
+		break;
+	}
+	radius = o.distance;
+	inertialAlpha_ = inertialBeta_ = inertialRadius_ = 0.0f;
+	inertialPan_ = glm::vec2(0.0f);
 }
 
 void OrbitCamera::rotate(float dx, float dy) {
@@ -80,11 +115,12 @@ void OrbitCamera::update(float dt) {
 
 glm::vec3 OrbitCamera::position() const {
 	float sb = std::sin(beta);
-	return target + radius * glm::vec3(std::cos(alpha) * sb, std::cos(beta), std::sin(alpha) * sb);
+	glm::vec3 local = radius * glm::vec3(std::cos(alpha) * sb, std::cos(beta), std::sin(alpha) * sb);
+	return target + yToUp(upVector) * local;
 }
 
 glm::mat4 OrbitCamera::view() const {
-	return glm::lookAtLH(position(), target, glm::vec3(0.0f, 1.0f, 0.0f));
+	return glm::lookAtLH(position(), target, upVector);
 }
 
 glm::mat4 OrbitCamera::projection(float aspect) const {

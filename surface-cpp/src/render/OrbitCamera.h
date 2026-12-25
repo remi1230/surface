@@ -2,6 +2,8 @@
 
 #include <glm/glm.hpp>
 
+struct FormOrient;
+
 /**
  * Caméra orbitale calquée sur BABYLON.ArcRotateCamera (js/bab.js) :
  * repère main gauche, Y vers le haut, angles alpha/beta, rayon, inertie.
@@ -14,6 +16,9 @@ public:
 	/// Place la caméra comme `setPosition` de Babylon (recalcule alpha, beta, rayon).
 	void setPosition(const glm::vec3& position);
 	void reset();
+
+	/// Oriente la caméra comme viewOnAxis (js/grid.js) : axe, sens, angles, distance.
+	void viewOnAxis(const FormOrient& orient);
 
 	// Entrées souris, en pixels (deltas) ou en crans de molette.
 	void rotate(float dx, float dy);
@@ -31,6 +36,8 @@ public:
 	float beta = 0.0f;
 	float radius = 1.0f;
 	glm::vec3 target{0.0f};
+	/// Vecteur haut de Babylon : l'orbite (alpha, beta) se fait autour de cet axe.
+	glm::vec3 upVector{0.0f, 1.0f, 0.0f};
 
 	// Réglages repris de bab.js / des valeurs par défaut de Babylon.
 	float fov = 0.8f;

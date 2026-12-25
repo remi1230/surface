@@ -32,15 +32,17 @@ public:
 	void draw(const SurfaceParams& params, const ViewState& view, const OrbitCamera& camera, float aspect);
 
 	const std::string& error() const { return error_; }
+	/// Code GLSL généré pour les équations (affiché dans le panneau).
+	const std::string& positionCode() const { return positionCode_; }
 
 private:
-	std::string buildVertexSource(const SurfaceParams& params) const;
 	void ensureIndexBuffer(int stepsU, int stepsV);
 
 	ShaderProgram program_;
 	std::string vertexTemplate_;
 	std::string fragmentSource_;
 	std::string error_;
+	std::string positionCode_;
 
 	GLuint vao_ = 0;
 	GLuint ebo_ = 0;

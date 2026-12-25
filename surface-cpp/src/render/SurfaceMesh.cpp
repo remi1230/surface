@@ -4,6 +4,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "core/PositionGLSL.h"
 #include "render/OrbitCamera.h"
 
 namespace {
@@ -51,22 +52,12 @@ bool SurfaceMesh::init(const SurfaceParams& params) {
 	return rebuild(params);
 }
 
-std::string SurfaceMesh::buildVertexSource(const SurfaceParams& params) const {
-	auto orDefault = [](const std::string& s, const char* def) { return s.empty() ? std::string(def) : s; };
-
-	std::string code =
-		"float px = " + orDefault(params.textInputX, "u") + ";\n"
-		"\tfloat py = " + orDefault(params.textInputY, "v") + ";\n"
-		"\tfloat pz = " + orDefault(params.textInputZ, "0.0") + ";\n"
-		"\toutPos = vec3(px, py, pz);";
-
-	std::string src = vertexTemplate_;
-	replaceFirst(src, "//@POSITION_CODE@", code);
-	return src;
-}
-
 bool SurfaceMesh::rebuild(const SurfaceParams& params) {
-	if (!program_.build(buildVertexSource(params), fragmentSource_)) {
+	positionCode_ = buildPositionGLSL(params);
+	std::string vertexSrc = vertexTemplate_;
+	replaceFirst(vertexSrc, "//@POSITION_CODE@", positionCode_);
+
+	if (!program_.build(vertexSrc, fragmentSource_)) {
 		error_ = program_.lastError();
 		return false;
 	}
@@ -122,6 +113,7 @@ void SurfaceMesh::draw(const SurfaceParams& params, const ViewState& view, const
 	for (int k = 0; k < 13; ++k) program_.set(kVarNames[k], params.vars[k]);
 	program_.set("t", view.t);
 	program_.set("eps", view.eps);
+	program_.set("uFirstPoint", view.firstPoint);
 
 	glPolygonMode(GL_FRONT_AND_BACK, view.wireframe ? GL_LINE : GL_FILL);
 	glBindVertexArray(vao_);

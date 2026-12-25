@@ -79,12 +79,31 @@ bool App::init() {
 	glEnable(GL_MULTISAMPLE);
 	glDisable(GL_CULL_FACE);
 
+	// Catalogue des formes ; on démarre sur celle marquée `start`, comme la version web.
+	try {
+		forms_ = loadForms(std::string(SURFACE_DATA_DIR) + "/forms.json");
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "%s\n", e.what());
+	}
+	// SURFACE_FORM=<nom> choisit la forme de départ (pratique avec SURFACE_CAPTURE).
+	const char* requested = std::getenv("SURFACE_FORM");
+	for (int n = 0; n < int(forms_.size()); ++n) {
+		if (requested ? forms_[n].text == requested : forms_[n].start) { selectForm(n); break; }
+	}
+
 	surface_ = std::make_unique<SurfaceMesh>();
 	if (!surface_->init(params_)) {
 		std::fprintf(stderr, "Shader de surface : %s\n", surface_->error().c_str());
 		// On continue : le panneau affiche l'erreur et l'utilisateur peut corriger l'équation.
 	}
 	return true;
+}
+
+void App::selectForm(int index) {
+	currentForm_ = index;
+	applyForm(forms_[index], params_);
+	camera_.viewOnAxis(forms_[index].orient);
+	if (surface_) surface_->rebuild(params_);
 }
 
 void App::onScroll(double yoffset) {
@@ -131,9 +150,14 @@ void App::run() {
 		// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 
-		PanelActions actions = drawSurfacePanel(params_, view_, surface_->error(), ImGui::GetIO().Framerate);
-		if (actions.rebuildShader) surface_->rebuild(params_);
-		if (actions.resetCamera) camera_.reset();
+		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), ImGui::GetIO().Framerate};
+		PanelActions actions = drawSurfacePanel(params_, view_, info);
+		if (actions.selectedForm >= 0) selectForm(actions.selectedForm);
+		else if (actions.rebuildShader) surface_->rebuild(params_);
+		if (actions.resetCamera) {
+			if (currentForm_ >= 0) camera_.viewOnAxis(forms_[currentForm_].orient);
+			else camera_.reset();
+		}
 
 		handleCameraInput(dt);
 

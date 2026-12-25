@@ -1,0 +1,578 @@
+[
+	{
+		"input": "cosh(v/2)cu",
+		"glsl": "cosh(v/2.0)*cos(u)"
+	},
+	{
+		"input": ".5v",
+		"glsl": ".5*v"
+	},
+	{
+		"input": "cosh(v/2)su",
+		"glsl": "cosh(v/2.0)*sin(u)"
+	},
+	{
+		"input": "cu",
+		"glsl": "cos(u)"
+	},
+	{
+		"input": "cusu",
+		"glsl": "cos(u)*sin(u)"
+	},
+	{
+		"input": "(1/6)piv",
+		"glsl": "(1.0/6.0)*3.14159265358979*v"
+	},
+	{
+		"input": "G(c(vct)+1)",
+		"glsl": "G*(c(v*cos(t))+1.0)"
+	},
+	{
+		"input": "t",
+		"glsl": "t"
+	},
+	{
+		"input": ".125u",
+		"glsl": ".125*u"
+	},
+	{
+		"input": ".125v",
+		"glsl": ".125*v"
+	},
+	{
+		"input": ".125s(u+t)c(v+t)",
+		"glsl": ".125*s(u+t)*c(v+t)"
+	},
+	{
+		"input": "vcu",
+		"glsl": "v*cos(u)"
+	},
+	{
+		"input": "suv",
+		"glsl": "sin(u)*v"
+	},
+	{
+		"input": "u",
+		"glsl": "u"
+	},
+	{
+		"input": ".3u",
+		"glsl": ".3*u"
+	},
+	{
+		"input": ".3usv",
+		"glsl": ".3*u*sin(v)"
+	},
+	{
+		"input": ".3ucvsu",
+		"glsl": ".3*u*cos(v)*sin(u)"
+	},
+	{
+		"input": ".125uc(0.5v)/2",
+		"glsl": ".125*u*c(0.5*v)/2.0"
+	},
+	{
+		"input": "-(.125(h(u,v)+sv - 3)-0.66)",
+		"glsl": "-(.125*(h(u,v)+sin(v)-3.0)-0.66)"
+	},
+	{
+		"input": ".125h(u,v)u/12",
+		"glsl": ".125*h(u,v)*u/12.0"
+	},
+	{
+		"input": "h(u,v)/G",
+		"glsl": "h(u,v)/G"
+	},
+	{
+		"input": "(1+ 0.5vc(0.5u))cu",
+		"glsl": "(1.0+0.5*v*c(0.5*u))*cos(u)"
+	},
+	{
+		"input": "(1+ 0.5vc(0.5u))su",
+		"glsl": "(1.0+0.5*v*c(0.5*u))*sin(u)"
+	},
+	{
+		"input": ".5vs(0.5u)",
+		"glsl": ".5*v*s(0.5*u)"
+	},
+	{
+		"input": ".25u",
+		"glsl": ".25*u"
+	},
+	{
+		"input": ".25v",
+		"glsl": ".25*v"
+	},
+	{
+		"input": ".25uv",
+		"glsl": ".25*u*v"
+	},
+	{
+		"input": "c(u+.001)",
+		"glsl": "c(u+.001)"
+	},
+	{
+		"input": "cv",
+		"glsl": "cos(v)"
+	},
+	{
+		"input": "c(u+v)",
+		"glsl": "c(u+v)"
+	},
+	{
+		"input": "2cucv",
+		"glsl": "2.0*cos(u)*cos(v)"
+	},
+	{
+		"input": "2sucv",
+		"glsl": "2.0*sin(u)*cos(v)"
+	},
+	{
+		"input": "2sv",
+		"glsl": "2.0*sin(v)"
+	},
+	{
+		"input": "tanh((G+4)cucv)",
+		"glsl": "tanh((G+4.0)*cos(u)*cos(v))"
+	},
+	{
+		"input": "tanh((G+4)sucv)",
+		"glsl": "tanh((G+4.0)*sin(u)*cos(v))"
+	},
+	{
+		"input": "tanh((G+4)sv)",
+		"glsl": "tanh((G+4.0)*sin(v))"
+	},
+	{
+		"input": "(cv + e)cu",
+		"glsl": "(cos(v)+2.71828182845905)*cos(u)"
+	},
+	{
+		"input": "(cv + e)su",
+		"glsl": "(cos(v)+2.71828182845905)*sin(u)"
+	},
+	{
+		"input": "sv",
+		"glsl": "sin(v)"
+	},
+	{
+		"input": "(cv + e)(cu)***2",
+		"glsl": "(cos(v)+2.71828182845905)*cpow(cos(u),2.0)"
+	},
+	{
+		"input": "(cv + e)(su)***2",
+		"glsl": "(cos(v)+2.71828182845905)*cpow(sin(u),2.0)"
+	},
+	{
+		"input": "(sv)***2",
+		"glsl": "cpow(sin(v),2.0)"
+	},
+	{
+		"input": "(cv + 2)cu",
+		"glsl": "(cos(v)+2.0)*cos(u)"
+	},
+	{
+		"input": "(cv + 2)su",
+		"glsl": "(cos(v)+2.0)*sin(u)"
+	},
+	{
+		"input": "G(cv)",
+		"glsl": "G*(cos(v))"
+	},
+	{
+		"input": ".375(s(h(u,v)+6t))c.5t",
+		"glsl": ".375*(s(h(u,v)+6.0*t))*cos(.5*t)"
+	},
+	{
+		"input": "xc.5t",
+		"glsl": "x*cos(.5*t)"
+	},
+	{
+		"input": "(cucv)***2",
+		"glsl": "cpow(cos(u)*cos(v),2.0)"
+	},
+	{
+		"input": "(svcu)***2",
+		"glsl": "cpow(sin(v)*cos(u),2.0)"
+	},
+	{
+		"input": "(e-2)s(u+.25s2u)",
+		"glsl": "(2.71828182845905-2.0)*s(u+.25*sin(2.0*u))"
+	},
+	{
+		"input": "pi/4",
+		"glsl": "3.14159265358979/4.0"
+	},
+	{
+		"input": ".125(cv + 10)cu",
+		"glsl": ".125*(cos(v)+10.0)*cos(u)"
+	},
+	{
+		"input": ".125(cv + 10)su",
+		"glsl": ".125*(cos(v)+10.0)*sin(u)"
+	},
+	{
+		"input": ".125sv",
+		"glsl": ".125*sin(v)"
+	},
+	{
+		"input": "0",
+		"glsl": "0.0"
+	},
+	{
+		"input": "((pow(36 - su², 0.5) + cu)cu)/4-0.225",
+		"glsl": "((pow(36.0-pow(sin(u), 2.0),0.5)+cos(u))*cos(u))/4.0-0.225"
+	},
+	{
+		"input": "su",
+		"glsl": "sin(u)"
+	},
+	{
+		"input": "v",
+		"glsl": "v"
+	},
+	{
+		"input": "(2 + c.5usv - s.5us2v)cu",
+		"glsl": "(2.0+cos(.5*u)*sin(v)-sin(.5*u)*sin(2.0*v))*cos(u)"
+	},
+	{
+		"input": "(2 + c.5usv - s.5us2v)su",
+		"glsl": "(2.0+cos(.5*u)*sin(v)-sin(.5*u)*sin(2.0*v))*sin(u)"
+	},
+	{
+		"input": "(s.5usv + c.5us2v)",
+		"glsl": "(sin(.5*u)*sin(v)+cos(.5*u)*sin(2.0*v))"
+	},
+	{
+		"input": "c(u+1)c(v+1.2)",
+		"glsl": "c(u+1.0)*c(v+1.2)"
+	},
+	{
+		"input": "s(u+1)c(v+1.2)",
+		"glsl": "s(u+1.0)*c(v+1.2)"
+	},
+	{
+		"input": "(9/7)sv",
+		"glsl": "(9.0/7.0)*sin(v)"
+	},
+	{
+		"input": "sv**3",
+		"glsl": "pow(sin(v), 3.0)"
+	},
+	{
+		"input": "-(13cv-5c(2v)-2c(3v)-c(4v))/16",
+		"glsl": "-(13.0*cos(v)-5.0*c(2.0*v)-2.0*c(3.0*v)-c(4.0*v))/16.0"
+	},
+	{
+		"input": "u/128",
+		"glsl": "u/128.0"
+	},
+	{
+		"input": "usv",
+		"glsl": "u*sin(v)"
+	},
+	{
+		"input": "ucv",
+		"glsl": "u*cos(v)"
+	},
+	{
+		"input": "(2u²-3)-0.5",
+		"glsl": "(2.0*pow(u, 2.0)-3.0)-0.5"
+	},
+	{
+		"input": "u²",
+		"glsl": "pow(u, 2.0)"
+	},
+	{
+		"input": ".25(cu + 10)cv",
+		"glsl": ".25*(cos(u)+10.0)*cos(v)"
+	},
+	{
+		"input": ".25(cu + 10)sv",
+		"glsl": ".25*(cos(u)+10.0)*sin(v)"
+	},
+	{
+		"input": ".25su",
+		"glsl": ".25*sin(u)"
+	},
+	{
+		"input": "cv / cosh(u)",
+		"glsl": "cos(v)/cosh(u)"
+	},
+	{
+		"input": "sv / cosh(u)",
+		"glsl": "sin(v)/cosh(u)"
+	},
+	{
+		"input": "u - tanh(u)",
+		"glsl": "u-tanh(u)"
+	},
+	{
+		"input": "exp(1/l(2abs(u)))",
+		"glsl": "exp(1.0/log(2.0*abs(u)))"
+	},
+	{
+		"input": ".5pic(u+v)cv",
+		"glsl": ".5*3.14159265358979*c(u+v)*cos(v)"
+	},
+	{
+		"input": "cusv",
+		"glsl": "cos(u)*sin(v)"
+	},
+	{
+		"input": "ucusv",
+		"glsl": "u*cos(u)*sin(v)"
+	},
+	{
+		"input": "vcusv",
+		"glsl": "v*cos(u)*sin(v)"
+	},
+	{
+		"input": "vh(c(u8),s(12v))",
+		"glsl": "v*h(c(u*8.0),s(12.0*v))"
+	},
+	{
+		"input": "v+pi/4",
+		"glsl": "v+3.14159265358979/4.0"
+	},
+	{
+		"input": "-u",
+		"glsl": "-u"
+	},
+	{
+		"input": "v/2",
+		"glsl": "v/2.0"
+	},
+	{
+		"input": "(cu**8)8",
+		"glsl": "(pow(cos(u), 8.0))*8.0"
+	},
+	{
+		"input": "(cu**8ct)8suv",
+		"glsl": "(pow(cos(u), 8.0)*cos(t)*8.0*sin(u))*v"
+	},
+	{
+		"input": "(u+c(u+c(v+vsu)))",
+		"glsl": "(u+c(u+c(v+v*sin(u))))"
+	},
+	{
+		"input": "u+cu",
+		"glsl": "u+cos(u)"
+	},
+	{
+		"input": ".2u",
+		"glsl": ".2*u"
+	},
+	{
+		"input": "s(.2v)",
+		"glsl": "s(.2*v)"
+	},
+	{
+		"input": "vc(.2v)s(.2u)",
+		"glsl": "v*c(.2*v)*s(.2*u)"
+	},
+	{
+		"input": "u(cv+1)",
+		"glsl": "u*(cos(v)+1.0)"
+	},
+	{
+		"input": "1",
+		"glsl": "1.0"
+	},
+	{
+		"input": "u-v",
+		"glsl": "u-v"
+	},
+	{
+		"input": "u+v",
+		"glsl": "u+v"
+	},
+	{
+		"input": "2(u+v)",
+		"glsl": "2.0*(u+v)"
+	},
+	{
+		"input": "a(u/(3+2/3))+pi/(2**0.5)",
+		"glsl": "a(u/(3.0+2.0/3.0))+3.14159265358979/(pow(2.0, 0.5))"
+	},
+	{
+		"input": ".2pi+c(12(u+v))",
+		"glsl": ".2*3.14159265358979+c(12.0*(u+v))"
+	},
+	{
+		"input": "u/1.1",
+		"glsl": "u/1.1"
+	},
+	{
+		"input": "2picv²su²",
+		"glsl": "2.0*3.14159265358979*pow(cos(v), 2.0)*pow(sin(u), 2.0)"
+	},
+	{
+		"input": "0.707cv",
+		"glsl": "0.707*cos(v)"
+	},
+	{
+		"input": "c(12(u+v))",
+		"glsl": "c(12.0*(u+v))"
+	},
+	{
+		"input": ".33v²",
+		"glsl": ".33*pow(v, 2.0)"
+	},
+	{
+		"input": "0.5vs(0.5u)",
+		"glsl": "0.5*v*s(0.5*u)"
+	},
+	{
+		"input": ".1c(8u+2t)",
+		"glsl": ".1*c(8.0*u+2.0*t)"
+	},
+	{
+		"input": "uc(0.5v)/20",
+		"glsl": "u*c(0.5*v)/20.0"
+	},
+	{
+		"input": "abs(u)u/120",
+		"glsl": "abs(u)*u/120.0"
+	},
+	{
+		"input": "2uv",
+		"glsl": "2.0*u*v"
+	},
+	{
+		"input": "pi",
+		"glsl": "3.14159265358979"
+	},
+	{
+		"input": ".5u",
+		"glsl": ".5*u"
+	},
+	{
+		"input": "c(pih(u,v))pi",
+		"glsl": "c(3.14159265358979*h(u,v))*3.14159265358979"
+	},
+	{
+		"input": "(2 + c(.5u+t)sv - s(.5u+t)s2v)cu",
+		"glsl": "(2.0+c(.5*u+t)*sin(v)-s(.5*u+t)*sin(2.0*v))*cos(u)"
+	},
+	{
+		"input": "(2 + c(.5u+t)sv - s(.5u+t)s2v)su",
+		"glsl": "(2.0+c(.5*u+t)*sin(v)-s(.5*u+t)*sin(2.0*v))*sin(u)"
+	},
+	{
+		"input": "(s(.5u+t)sv + c(.5u+t)s2v)",
+		"glsl": "(s(.5*u+t)*sin(v)+c(.5*u+t)*sin(2.0*v))"
+	},
+	{
+		"input": "-exp(c(v+t)/s(v+t))",
+		"glsl": "-exp(c(v+t)/s(v+t))"
+	},
+	{
+		"input": "-vh(c(u8+2t),s(8v-2t))",
+		"glsl": "-v*h(c(u*8.0+2.0*t),s(8.0*v-2.0*t))"
+	},
+	{
+		"input": "v-pi/(1+ca.5t)",
+		"glsl": "v-3.14159265358979/(1.0+(0.49999*cos(.5*t)+0.5))"
+	},
+	{
+		"input": "-u+.25c8u",
+		"glsl": "-u+.25*cos(8.0*u)"
+	},
+	{
+		"input": "c(t)c8v+t",
+		"glsl": "c(t)*cos(8.0*v)+t"
+	},
+	{
+		"input": ".1875min(XX, YY)",
+		"glsl": ".1875*min((u)*(u),(v)*(v))"
+	},
+	{
+		"input": "Zcucv**X",
+		"glsl": "1.61803398874989*cos(u)*pow(cos(v), (u))"
+	},
+	{
+		"input": "Zsucv**X",
+		"glsl": "1.61803398874989*sin(u)*pow(cos(v), (u))"
+	},
+	{
+		"input": "sv***X",
+		"glsl": "cpow(sin(v),u)"
+	},
+	{
+		"input": "3(cusv***cat)",
+		"glsl": "3.0*(cpow(cos(u)*sin(v),(0.49999*cos(t)+0.5)))"
+	},
+	{
+		"input": "3cu",
+		"glsl": "3.0*cos(u)"
+	},
+	{
+		"input": "3su",
+		"glsl": "3.0*sin(u)"
+	},
+	{
+		"input": "s(v+c(u+v+t))",
+		"glsl": "s(v+c(u+v+t))"
+	},
+	{
+		"input": "cosh(Y/2)cX",
+		"glsl": "cosh((v)/2.0)*c(u)"
+	},
+	{
+		"input": "(1/6)piY",
+		"glsl": "(1.0/6.0)*3.14159265358979*(v)"
+	},
+	{
+		"input": "cosh(Y/2)sX",
+		"glsl": "cosh((v)/2.0)*s(u)"
+	},
+	{
+		"input": "G(c(Yct)+1)",
+		"glsl": "G*(c((v)*cos(t))+1.0)"
+	},
+	{
+		"input": "2u",
+		"glsl": "2.0*u"
+	},
+	{
+		"input": "u**2",
+		"glsl": "pow(u, 2.0)"
+	},
+	{
+		"input": "u***2",
+		"glsl": "cpow(u,2.0)"
+	},
+	{
+		"input": "(u+v)***(1/3)",
+		"glsl": "cpow(u+v,1.0/3.0)"
+	},
+	{
+		"input": "u²+v³",
+		"glsl": "pow(u, 2.0)+pow(v, 3.0)"
+	},
+	{
+		"input": "m()",
+		"glsl": "m()"
+	},
+	{
+		"input": "X+Y",
+		"glsl": "(u)+(v)"
+	},
+	{
+		"input": "ce(2)",
+		"glsl": "ce(2.0)"
+	},
+	{
+		"input": "h(u,v)",
+		"glsl": "h(u,v)"
+	},
+	{
+		"input": "pi*e",
+		"glsl": "3.14159265358979*2.71828182845905"
+	},
+	{
+		"input": "ùu",
+		"glsl": "3.0*m(.5)*cos(t*u)"
+	}
+]

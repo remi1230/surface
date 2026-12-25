@@ -16,6 +16,7 @@ uniform int uStepsU, uStepsV;
 uniform float A, B, C, D, E, F, G, H, I, J, K, L, M;
 uniform float t;
 uniform float eps;
+uniform vec3 uFirstPoint;   // point de départ des systèmes sphérique/cylindrique
 
 out vec3 vPosition;
 out vec3 vWorldPosition;
@@ -23,7 +24,7 @@ out vec3 vNormal;
 out vec2 vUV;
 out vec2 vUVParams;
 
-#include "common.glsl"
+#include "utils.glsl"
 
 // ============================================================
 // POSITION POUR UN (u, v) DONNÉ — le code des équations est injecté ici

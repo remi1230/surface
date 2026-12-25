@@ -5,60 +5,78 @@
 
 namespace {
 
-struct Preset {
-	const char* name;
-	const char* x;
-	const char* y;
-	const char* z;
-};
-
-// Équations en GLSL brut, en attendant le transpileur de notation abrégée (étape 2).
-const Preset kPresets[] = {
-	{"Défaut (web)", "u", "u*sin(v)", "u*cos(v)*sin(u)"},
-	{"Tore", "(3.0 + cos(v))*cos(u)", "sin(v)", "(3.0 + cos(v))*sin(u)"},
-	{"Sphère", "2.0*cos(u)*cos(v/2.0)", "2.0*sin(v/2.0)", "2.0*sin(u)*cos(v/2.0)"},
-	{"Ruban de Möbius", "(2.0 + v/(2.0*pi)*cos(u/2.0))*cos(u)", "v/(2.0*pi)*sin(u/2.0)", "(2.0 + v/(2.0*pi)*cos(u/2.0))*sin(u)"},
-	{"Ondes animées", "u", "0.5*sin(A*u + 2.0*t)*cos(B*v + t) + 0.3*sin(3.0*(u+v) - t)", "v"},
-};
-
+const char* kCoordsLabels[] = {"Cartésien", "Sphérique", "Cylindrique"};
 const char* kVarLabels[13] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"};
+
+/// Libellés des trois équations principales selon le système (cf. PositionGLSL.cpp).
+struct EquationLabels { const char* x; const char* y; const char* z; };
+
+EquationLabels equationLabels(CoordsType type) {
+	switch (type) {
+		case CoordsType::Spheric: return {"R", "Rot. Y", "Rot. Z"};
+		case CoordsType::Cylindrical: return {"R", "Rot. Z", "Hauteur"};
+		default: return {"X", "Y", "Z"};
+	}
+}
 
 } // namespace
 
-PanelActions drawSurfacePanel(SurfaceParams& params, ViewState& view, const std::string& shaderError, float fps) {
+PanelActions drawSurfacePanel(SurfaceParams& params, ViewState& view, const PanelInfo& info) {
 	PanelActions actions;
 
 	ImGui::Begin("Surface");
 
-	ImGui::Text("%.0f i/s  |  %d sommets  |  calcul 100 %% GPU", fps, (params.stepsU + 1) * (params.stepsV + 1));
+	ImGui::Text("%.0f i/s  |  %d sommets  |  calcul 100 %% GPU", info.fps, (params.stepsU + 1) * (params.stepsV + 1));
 	ImGui::Separator();
 
-	// ---------------- Équations ----------------
-	if (ImGui::CollapsingHeader("Équations", ImGuiTreeNodeFlags_DefaultOpen)) {
-		static int presetIndex = 0;
-		if (ImGui::BeginCombo("Préréglage", kPresets[presetIndex].name)) {
-			for (int n = 0; n < IM_ARRAYSIZE(kPresets); ++n) {
-				if (ImGui::Selectable(kPresets[n].name, n == presetIndex)) {
-					presetIndex = n;
-					params.textInputX = kPresets[n].x;
-					params.textInputY = kPresets[n].y;
-					params.textInputZ = kPresets[n].z;
-					actions.rebuildShader = true;
-				}
+	// ---------------- Forme ----------------
+	if (ImGui::CollapsingHeader("Forme", ImGuiTreeNodeFlags_DefaultOpen)) {
+		int coords = int(params.coordsType);
+		if (ImGui::Combo("Coordonnées", &coords, kCoordsLabels, IM_ARRAYSIZE(kCoordsLabels))) {
+			params.coordsType = CoordsType(coords);
+			actions.rebuildShader = true;
+		}
+
+		// Comme la version web, la galerie ne montre que les formes du système courant.
+		const char* preview = (info.currentForm >= 0 && info.forms[info.currentForm].coordsType == params.coordsType)
+			? info.forms[info.currentForm].text.c_str() : "-";
+		if (ImGui::BeginCombo("Forme", preview, ImGuiComboFlags_HeightLarge)) {
+			for (int n = 0; n < int(info.forms.size()); ++n) {
+				if (info.forms[n].coordsType != params.coordsType) continue;
+				ImGui::PushID(n);
+				if (ImGui::Selectable(info.forms[n].text.c_str(), n == info.currentForm)) actions.selectedForm = n;
+				ImGui::PopID();
 			}
 			ImGui::EndCombo();
 		}
+	}
 
+	// ---------------- Équations ----------------
+	if (ImGui::CollapsingHeader("Équations", ImGuiTreeNodeFlags_DefaultOpen)) {
+		const EquationLabels labels = equationLabels(params.coordsType);
 		// Recompilation à chaque frappe : un shader invalide garde l'ancien affichage.
-		actions.rebuildShader |= ImGui::InputText("X(u,v)", &params.textInputX);
-		actions.rebuildShader |= ImGui::InputText("Y(u,v)", &params.textInputY);
-		actions.rebuildShader |= ImGui::InputText("Z(u,v)", &params.textInputZ);
-		ImGui::TextDisabled("GLSL brut pour l'instant : 2.0*u, cos(u)... (notation abrégée à l'étape 2)");
+		actions.rebuildShader |= ImGui::InputText(labels.x, &params.textInputX);
+		actions.rebuildShader |= ImGui::InputText(labels.y, &params.textInputY);
+		actions.rebuildShader |= ImGui::InputText(labels.z, &params.textInputZ);
+		ImGui::Spacing();
+		actions.rebuildShader |= ImGui::InputText("Alpha (rot. Z)", &params.textInputAlpha);
+		actions.rebuildShader |= ImGui::InputText("Beta (rot. Y)", &params.textInputBeta);
+		actions.rebuildShader |= ImGui::InputText("Theta (rot. X)", &params.textInputTheta);
+		ImGui::Spacing();
+		actions.rebuildShader |= ImGui::InputText("Macro X", &params.textInputEvalX);
+		actions.rebuildShader |= ImGui::InputText("Macro Y", &params.textInputEvalY);
 
-		if (!shaderError.empty()) {
+		if (!info.shaderError.empty()) {
 			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 110, 255));
-			ImGui::TextWrapped("%s", shaderError.c_str());
+			ImGui::TextWrapped("%s", info.shaderError.c_str());
 			ImGui::PopStyleColor();
+		}
+
+		if (ImGui::TreeNode("GLSL généré")) {
+			std::string code = info.positionCode;   // copie : le champ est en lecture seule
+			ImGui::InputTextMultiline("##glsl", &code, ImVec2(-1.0f, ImGui::GetTextLineHeight() * 14.0f),
+				ImGuiInputTextFlags_ReadOnly);
+			ImGui::TreePop();
 		}
 	}
 
@@ -86,7 +104,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ViewState& view, const std:
 		ImGui::SliderFloat("Vitesse", &view.timeSpeed, 0.0f, 5.0f);
 		ImGui::Checkbox("Fil de fer", &view.wireframe);
 		ImGui::ColorEdit3("Fond", &view.background.x);
-		if (ImGui::Button("Réinitialiser la caméra")) actions.resetCamera = true;
+		if (ImGui::Button("Recadrer la caméra")) actions.resetCamera = true;
 	}
 
 	ImGui::Separator();

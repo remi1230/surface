@@ -4,6 +4,7 @@
 #include <imgui_stdlib.h>
 
 #include "core/ShaderLibrary.h"
+#include "ui/UiUtils.h"
 
 namespace {
 
@@ -27,6 +28,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	PanelActions actions;
 
 	ImGui::Begin("Surface");
+	keepTitleBarVisible();
 
 	ImGui::Text("%.0f i/s  |  %d sommets  |  calcul 100 %% GPU", info.fps, (params.stepsU + 1) * (params.stepsV + 1));
 	ImGui::Separator();

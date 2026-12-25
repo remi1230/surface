@@ -37,7 +37,7 @@ void replaceFirst(std::string& text, const std::string& token, const std::string
 std::string userFunctionsZone(const std::string& funcs) {
 	return "\n"
 		"// ============================================================\n"
-		"// VOS FONCTIONS — zone libre, compilée avec le shader (Ctrl+S).\n"
+		"// VOS FONCTIONS - zone libre, compilée avec le shader (Ctrl+S).\n"
 		"// Tout ce qui est écrit entre les deux repères ci-dessous est conservé avec le\n"
 		"// shader et appelable depuis main() comme depuis les autres fonctions de la zone.\n"
 		"// Exemple :\n"

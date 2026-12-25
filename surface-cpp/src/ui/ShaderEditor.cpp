@@ -4,6 +4,7 @@
 #include <TextEditor.h>
 
 #include "core/ShaderLibrary.h"
+#include "ui/UiUtils.h"
 
 namespace {
 
@@ -67,6 +68,7 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 		ImGui::End();
 		return actions;
 	}
+	keepTitleBarVisible();
 
 	// ---------------- Barre d'outils ----------------
 	ImGui::SetNextItemWidth(280.0f);

@@ -77,6 +77,7 @@ add_library(surface_core STATIC
 	src/core/Scene.cpp
 	src/core/MeshExport.cpp
 	src/core/History.cpp
+	src/core/EquationTools.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json PkgConfig::PCRE2)
@@ -97,6 +98,7 @@ add_executable(surface
 	src/app/AppVideo.cpp
 	src/app/FileDialog.cpp
 	src/render/VideoRecorder.cpp
+	src/render/SceneHelpers.cpp
 )
 target_link_libraries(surface PRIVATE surface_core imgui textedit glfw PkgConfig::EPOXY OpenGL::GL)
 target_compile_definitions(surface PRIVATE

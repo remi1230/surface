@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "core/Scene.h"
 #include "core/ShaderLibrary.h"
 #include "render/OrbitCamera.h"
+#include "render/SceneHelpers.h"
 #include "render/SurfaceMesh.h"
 #include "render/VideoRecorder.h"
 #include "ui/ShaderEditor.h"
@@ -41,6 +43,11 @@ private:
 	/// Ligne de l'éditeur de déformation où commence le code (après « float result = 0.0; »).
 	int deformCodeLine() const;
 	void renderScene(const glm::mat4& projection);
+	/// Raccourcis clavier de la version web (events.js), hors thèmes de couleurs.
+	void handleKeyShortcuts();
+	/// Applique un changement d'équations (recompile la surface).
+	void equationsChanged();
+	void drawHelperLabels(int fbw, int fbh);
 
 	// ---- AppDocument.cpp : scènes, fichiers, historique, menu ----
 	enum class RestoreMode { Import, History };
@@ -94,6 +101,9 @@ private:
 	OrbitCamera camera_;
 	// Pointeur : les ressources GL doivent être libérées avant la destruction du contexte.
 	std::unique_ptr<SurfaceMesh> surface_;
+	std::unique_ptr<SceneHelpers> helpers_;
+	struct ImFont* codeFont_ = nullptr;
+	std::mt19937 rng_{std::random_device{}()};
 
 	// Scène et historique
 	SceneMeta sceneMeta_;          ///< Dernière scène importée (clés inconnues conservées)

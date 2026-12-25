@@ -24,6 +24,8 @@ struct SurfaceParams {
 	float v = glm::pi<float>();   ///< Domaine v = [-v, v]
 	int stepsU = 132;
 	int stepsV = 132;
+	bool uOneSign = false;   ///< glo.slidersUVOnOneSign.u : domaine [0, u] au lieu de [-u, u]
+	bool vOneSign = false;
 
 	/// Variables A..M des sliders de maillage (mêmes valeurs par défaut que le web).
 	std::array<float, 13> vars = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 64};
@@ -110,6 +112,14 @@ struct VideoSettings {
 	bool showBox = false;       ///< Montrer le cadre de la prise à l'écran
 };
 
+/** Repères de la scène (js/grid.js) : grille graduée, axes et plans semi-transparents. */
+struct HelperSettings {
+	bool grid = false;     ///< glo.gridVisible
+	bool axes = false;     ///< glo.axisVisible
+	bool planeXY = false, planeYZ = false, planeXZ = false;
+	int gridSize = 5;      ///< glo.params.gridScaleValue : lignes de -size à +size
+};
+
 /** État d'affichage non sérialisé (temps, fil de fer, couleurs). */
 struct ViewState {
 	AutoRotate rotateType = AutoRotate::None;
@@ -118,6 +128,8 @@ struct ViewState {
 	float timeSpeed = 1.0f;
 	bool playing = false;
 	bool wireframe = false;
+	bool longWriting = false;   ///< glo.switchWritingType : écriture longue des équations
+	HelperSettings helpers;
 	float eps = 0.001f;   ///< Pas des différences finies pour les normales
 	glm::vec3 firstPoint{1.0f, 0.0f, 0.0f};   ///< glo.firstPoint (sphérique/cylindrique)
 	glm::vec3 background = {0.1269f, 0.1269f, 0.1669f};   ///< defaultTheme.pickerColorBackground

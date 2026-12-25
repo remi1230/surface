@@ -1,8 +1,10 @@
 #include "app/App.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -13,6 +15,8 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
+#include "app/FileDialog.h"
+#include "core/EquationTools.h"
 #include "ui/SurfacePanel.h"
 
 namespace {
@@ -39,6 +43,7 @@ App::~App() {
 	// La prise en cours est terminée proprement (fichier lisible) avant de quitter le contexte GL.
 	if (recorder_) finishRecording();
 	surface_.reset();
+	helpers_.reset();
 	if (imguiReady_) {
 		ImGui_ImplOpenGL3_Shutdown();
 		ImGui_ImplGlfw_Shutdown();
@@ -75,6 +80,13 @@ bool App::init() {
 	ImGuiIO& io = ImGui::GetIO();
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 	ImGui::StyleColorsDark();
+	// Polices DejaVu (fournies par Ubuntu) : accents, tirets, flèches... ; chasse fixe pour le code.
+	const char* uiFont = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+	const char* monoFont = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf";
+	if (std::filesystem::exists(uiFont)) io.Fonts->AddFontFromFileTTF(uiFont, 15.0f);
+	if (std::filesystem::exists(monoFont)) codeFont_ = io.Fonts->AddFontFromFileTTF(monoFont, 15.0f);
+	editor_.setCodeFont(codeFont_);
+	deformEditor_.setCodeFont(codeFont_);
 	// Installé après notre rappel de molette : le backend le chaîne automatiquement.
 	ImGui_ImplGlfw_InitForOpenGL(window_, true);
 	ImGui_ImplOpenGL3_Init("#version 460 core");
@@ -138,6 +150,7 @@ bool App::init() {
 	editor_.load(text);
 	editor_.setErrors(surface_->fragmentErrors());
 	showEditor_ = std::getenv("SURFACE_EDITOR") != nullptr;   // ouvre l'éditeur au démarrage
+	if (std::getenv("SURFACE_GRID")) view_.helpers = {true, true, true, false, false, 5};   // grille, axes, plan XY
 	loadDeformShader(0);
 
 	// Historique de la session précédente, puis l'état de départ comme nouvelle entrée.
@@ -161,6 +174,86 @@ void App::renderScene(const glm::mat4& projection) {
 	glClearColor(view_.background.r, view_.background.g, view_.background.b, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	surface_->draw(params_, shading_, view_, camera_, projection);
+	if (!helpers_) helpers_ = std::make_unique<SceneHelpers>();
+	helpers_->draw(view_.helpers, projection * camera_.view(), view_.background);
+}
+
+void App::equationsChanged() {
+	surface_->rebuild(params_);
+}
+
+void App::drawHelperLabels(int fbw, int fbh) {
+	const auto labels = SceneHelpers::labels(view_.helpers);
+	if (labels.empty()) return;
+	// Graduations (makeTextPlane) projetées à l'écran.
+	const glm::mat4 vp = camera_.projection(float(fbw) / float(fbh)) * camera_.view();
+	const ImGuiViewport* viewport = ImGui::GetMainViewport();
+	ImDrawList* draw = ImGui::GetBackgroundDrawList();
+	for (const auto& label : labels) {
+		const glm::vec4 clip = vp * glm::vec4(label.position, 1.0f);
+		if (clip.w <= 0.0f) continue;
+		const glm::vec3 ndc = glm::vec3(clip) / clip.w;
+		if (std::fabs(ndc.x) > 1.0f || std::fabs(ndc.y) > 1.0f) continue;
+		const ImVec2 pos(viewport->Pos.x + (ndc.x * 0.5f + 0.5f) * viewport->Size.x,
+			viewport->Pos.y + (0.5f - ndc.y * 0.5f) * viewport->Size.y);
+		const ImU32 color = label.axis == 'X' ? IM_COL32(240, 110, 110, 220)
+			: label.axis == 'Y' ? IM_COL32(120, 220, 120, 220) : IM_COL32(120, 150, 255, 220);
+		draw->AddText(pos, color, std::to_string(label.value).c_str());
+	}
+}
+
+void App::handleKeyShortcuts() {
+	const ImGuiIO& io = ImGui::GetIO();
+	if (io.WantTextInput || editor_.focused() || deformEditor_.focused() || io.KeyCtrl) return;
+
+	// Alt + / - : vitesse de rotation automatique (×1,2 ou ÷1,2).
+	if (io.KeyAlt) {
+		if (ImGui::IsKeyPressed(ImGuiKey_KeypadAdd) || ImGui::IsKeyPressed(ImGuiKey_Equal)) view_.rotateSpeed *= 1.2f;
+		if (ImGui::IsKeyPressed(ImGuiKey_KeypadSubtract) || ImGui::IsKeyPressed(ImGuiKey_Minus)) view_.rotateSpeed /= 1.2f;
+		return;
+	}
+	// F8 / F10 : temps -0,25 / +0,25 ; F9 : pause.
+	if (ImGui::IsKeyPressed(ImGuiKey_F8)) view_.t -= 0.25f;
+	if (ImGui::IsKeyPressed(ImGuiKey_F10)) view_.t += 0.25f;
+	if (ImGui::IsKeyPressed(ImGuiKey_F9)) view_.playing = !view_.playing;
+
+	// Les autres raccourcis suivent le caractère tapé (comme event.key), donc la disposition du clavier.
+	for (ImWchar c : io.InputQueueCharacters) {
+		switch (c) {
+		case 'p':
+			if (auto path = FileDialog::open("Ouvrir une scène", FileDialog::userDirectory("DOCUMENTS"), "Scène JSON", "*.json"))
+				importSceneFile(*path);
+			break;
+		case '+': camera_.radius /= 1.125f; break;
+		case '-': camera_.radius *= 1.125f; break;
+		// Pavé numérique : u et v par pas de 0,01 ou 0,001 (slidersAnim).
+		case '7': params_.u -= 0.01f; break;
+		case '8': params_.u += 0.01f; break;
+		case '4': params_.v -= 0.01f; break;
+		case '5': params_.v += 0.01f; break;
+		case '0': params_.u -= 0.001f; break;
+		case '1': params_.u += 0.001f; break;
+		case '6': params_.v -= 0.001f; break;
+		case '9': params_.v += 0.001f; break;
+		case ';': view_.longWriting = false; EquationTools::switchWritingType(params_, false); equationsChanged(); break;
+		case ',': view_.longWriting = true; EquationTools::switchWritingType(params_, true); equationsChanged(); break;
+		case ' ': view_.playing = !view_.playing; break;
+		case '\'':
+			sceneMeta_.uvToXy = !sceneMeta_.uvToXy;
+			convertUvToXy(params_, sceneMeta_.uvToXy);
+			equationsChanged();
+			break;
+		case '$': EquationTools::makeRandomSurface(params_, rng_); equationsChanged(); break;
+		case 'u': params_.stepsU = std::min(params_.stepsU * 2, 4096); params_.stepsV = std::min(params_.stepsV * 2, 4096); break;
+		case 'j': params_.stepsU = std::max(params_.stepsU / 2, 2); params_.stepsV = std::max(params_.stepsV / 2, 2); break;
+		case 'H': camera_.target = glm::vec3(0.0f); camera_.radius = 1e-4f; break;   // cameraOnPos(0, 0, 0)
+		case 'B': view_.wireframe = !view_.wireframe; break;
+		case 'V': if (currentForm_ >= 0) camera_.viewOnAxis(forms_[size_t(currentForm_)].orient); break;
+		case 'Q': EquationTools::firstInputToOthers(params_); equationsChanged(); break;
+		case 'L': video_.loop = !video_.loop; notify(video_.loop ? "Boucle parfaite activée" : "Boucle parfaite désactivée"); break;
+		default: break;
+		}
+	}
 }
 
 void App::loadDeformShader(int index) {
@@ -298,9 +391,21 @@ void App::run() {
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 
 		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
-			surface_->hasDeformationCode(), recording, stopRequested_,
+			surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
 			recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
 		PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
+		if (actions.toggleUvToXy) {
+			sceneMeta_.uvToXy = !sceneMeta_.uvToXy;
+			convertUvToXy(params_, sceneMeta_.uvToXy);
+			actions.rebuildShader = true;
+		}
+		if (actions.toggleWriting) {
+			view_.longWriting = !view_.longWriting;
+			EquationTools::switchWritingType(params_, view_.longWriting);
+			actions.rebuildShader = true;
+		}
+		if (actions.randomSurface) { EquationTools::makeRandomSurface(params_, rng_); actions.rebuildShader = true; }
+		if (actions.resetEquations) { EquationTools::resetEquations(params_); actions.rebuildShader = true; }
 		if (actions.toggleRecording) {
 			if (recording) requestStopRecording();
 			else startRecording();
@@ -323,6 +428,7 @@ void App::run() {
 		}
 
 		handleShortcuts();
+		handleKeyShortcuts();
 		drawHistoryBar();
 		drawNotification(now);
 		pollHistory(now);
@@ -335,6 +441,7 @@ void App::run() {
 			renderScene(camera_.projection(float(fbw) / float(fbh)));
 			if (recorder_ && recorder_->recording()) recordFrame();
 			drawVideoOverlay(fbw, fbh);
+			drawHelperLabels(fbw, fbh);
 		}
 
 		ImGui::Render();

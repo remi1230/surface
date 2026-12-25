@@ -18,6 +18,10 @@ struct PanelActions {
 	bool openDeformEditor = false;
 	bool clearDeformCode = false;   ///< L'équation de déformation remplace le code de l'éditeur
 	bool toggleRecording = false;   ///< Démarrer, ou demander l'arrêt de la prise vidéo
+	bool toggleUvToXy = false;      ///< Bouton UV → XY
+	bool resetEquations = false;
+	bool toggleWriting = false;     ///< Écriture longue / courte
+	bool randomSurface = false;
 };
 
 /** Données affichées par le panneau, en lecture seule. */
@@ -29,7 +33,8 @@ struct PanelInfo {
 	const ShaderLibrary& shaders;
 	bool deformCodeActive;   ///< Le code de l'éditeur de déformation est appliqué
 	bool recording;          ///< Prise vidéo en cours
-	bool stopPending;        ///< Arrêt demandé, en attente de la fin du tour (boucle)
+	bool stopPending;
+	bool uvToXy;             ///< État de la bascule u/v -> X/Y        ///< Arrêt demandé, en attente de la fin du tour (boucle)
 	int recordedFrames;
 	float fps;
 };

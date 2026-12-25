@@ -100,7 +100,7 @@ void OrbitCamera::update(float dt) {
 
 	// bab.js : upperBetaLimit = PI, pas de limite basse (la caméra peut passer « par-dessous »).
 	beta = std::min(beta, glm::pi<float>());
-	if (radius < minZ) radius = minZ;
+	if (radius < 1e-4f) radius = 1e-4f;   // Babylon : rayon nul remplacé par 0,0001
 
 	float decay = std::pow(inertia, frames);
 	float panDecay = std::pow(panningInertia, frames);

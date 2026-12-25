@@ -193,12 +193,15 @@ int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params,
 	prog.set("world", world);
 	prog.set("cameraPosition", camera.position());
 
-	prog.set("uMinU", -params.u);
+	// Comme ShaderMeshBase : min = -u, ou 0 quand le curseur est « d'un seul signe ».
+	const float minU = params.uOneSign ? 0.0f : -params.u;
+	const float minV = params.vOneSign ? 0.0f : -params.v;
+	prog.set("uMinU", minU);
 	prog.set("uMaxU", params.u);
-	prog.set("uMinV", -params.v);
+	prog.set("uMinV", minV);
 	prog.set("uMaxV", params.v);
-	prog.set("uStepU", 2.0f * params.u / float(params.stepsU));
-	prog.set("uStepV", 2.0f * params.v / float(params.stepsV));
+	prog.set("uStepU", (params.u - minU) / float(params.stepsU));
+	prog.set("uStepV", (params.v - minV) / float(params.stepsV));
 	prog.set("uStepsU", float(params.stepsU));
 	prog.set("uStepsV", float(params.stepsV));
 	for (int k = 0; k < 13; ++k) prog.set(kVarNames[k], params.vars[k]);

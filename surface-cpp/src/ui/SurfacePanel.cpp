@@ -151,7 +151,18 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	// ---------------- Domaine et résolution ----------------
 	if (ImGui::CollapsingHeader("Domaine", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::SliderFloat("u", &params.u, 0.01f, 4.0f * glm::pi<float>());
+		ImGui::SameLine();
+		if (ImGui::SmallButton("-##u")) params.u -= 0.01f;
+		ImGui::SameLine();
+		if (ImGui::SmallButton("+##u")) params.u += 0.01f;
 		ImGui::SliderFloat("v", &params.v, 0.01f, 4.0f * glm::pi<float>());
+		ImGui::SameLine();
+		if (ImGui::SmallButton("-##v")) params.v -= 0.01f;
+		ImGui::SameLine();
+		if (ImGui::SmallButton("+##v")) params.v += 0.01f;
+		ImGui::Checkbox("u d'un seul signe", &params.uOneSign);
+		ImGui::SameLine();
+		ImGui::Checkbox("v d'un seul signe", &params.vOneSign);
 		ImGui::SliderInt("Pas u", &params.stepsU, 2, 1024);
 		ImGui::SliderInt("Pas v", &params.stepsV, 2, 1024);
 	}
@@ -226,6 +237,40 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::Checkbox("Fil de fer", &view.wireframe);
 		ImGui::ColorEdit3("Fond", &view.background.x);
 		if (ImGui::Button("Recadrer la caméra")) actions.resetCamera = true;
+	}
+
+	// ---------------- Repères ----------------
+	if (ImGui::CollapsingHeader("Repères")) {
+		HelperSettings& h = view.helpers;
+		ImGui::Checkbox("Grille", &h.grid);
+		ImGui::SameLine();
+		ImGui::Checkbox("Axes", &h.axes);
+		ImGui::Checkbox("Plan XY", &h.planeXY);
+		ImGui::SameLine();
+		ImGui::Checkbox("Plan XZ", &h.planeXZ);
+		ImGui::SameLine();
+		ImGui::Checkbox("Plan YZ", &h.planeYZ);
+		ImGui::SliderInt("Taille", &h.gridSize, 1, 24);
+	}
+
+	// ---------------- Divers ----------------
+	if (ImGui::CollapsingHeader("Divers")) {
+		if (ImGui::Button(info.uvToXy ? "XY -> UV" : "UV -> XY")) actions.toggleUvToXy = true;
+		ImGui::SameLine();
+		if (ImGui::Button(view.longWriting ? "Écriture courte" : "Écriture longue")) actions.toggleWriting = true;
+		ImGui::SameLine();
+		if (ImGui::Button("Aléatoire")) actions.randomSurface = true;
+		ImGui::SameLine();
+		if (ImGui::Button("Tout effacer")) ImGui::OpenPopup("Effacer les équations ?");
+		if (ImGui::BeginPopupModal("Effacer les équations ?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+			ImGui::TextUnformatted("Toutes les équations seront vidées (annulable avec Ctrl+Z).");
+			if (ImGui::Button("Effacer")) { actions.resetEquations = true; ImGui::CloseCurrentPopup(); }
+			ImGui::SameLine();
+			if (ImGui::Button("Annuler")) ImGui::CloseCurrentPopup();
+			ImGui::EndPopup();
+		}
+		ImGui::DragFloat3("Premier point", &view.firstPoint.x, 0.5f, -24.0f, 24.0f);
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Point de départ des coordonnées sphériques et cylindriques (glo.firstPoint).");
 	}
 
 	// ---------------- Vidéo ----------------

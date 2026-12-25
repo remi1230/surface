@@ -31,6 +31,8 @@ public:
 	~ShaderEditor();
 
 	void setReference(const std::string& text);
+	/// Police à chasse fixe pour le code (nullptr : police de l'interface).
+	void setCodeFont(struct ImFont* font) { codeFont_ = font; }
 
 	/// Charge le texte d'un shader (remet l'historique d'annulation à zéro).
 	void load(const std::string& text);
@@ -51,4 +53,5 @@ private:
 	std::vector<ShaderError> errors_;
 	size_t savedUndoIndex_ = 0;
 	bool focused_ = false;
+	struct ImFont* codeFont_ = nullptr;
 };

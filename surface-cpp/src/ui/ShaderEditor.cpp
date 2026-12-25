@@ -113,7 +113,9 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 		if (ImGui::BeginTabItem("Code")) {
 			const float errorsHeight = errors_.empty() ? 0.0f
 				: ImGui::GetTextLineHeightWithSpacing() * float(std::min<size_t>(errors_.size(), 6) + 1);
+			if (codeFont_) ImGui::PushFont(codeFont_, 0.0f);
 			editor_->Render("##code", ImVec2(0.0f, -errorsHeight));
+			if (codeFont_) ImGui::PopFont();
 
 			// Ctrl+S quand le focus est dans l'éditeur (ou dans sa fenêtre).
 			if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)
@@ -140,7 +142,9 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 		}
 		if (ImGui::BeginTabItem("Référence")) {
 			ImGui::TextDisabled("En-tête commun : uniforms, macros, fonctions utilitaires (lecture seule).");
+			if (codeFont_) ImGui::PushFont(codeFont_, 0.0f);
 			reference_->Render("##reference");
+			if (codeFont_) ImGui::PopFont();
 			ImGui::EndTabItem();
 		}
 		ImGui::EndTabBar();

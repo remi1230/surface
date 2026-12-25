@@ -78,6 +78,7 @@ add_library(surface_core STATIC
 	src/core/MeshExport.cpp
 	src/core/History.cpp
 	src/core/EquationTools.cpp
+	src/core/ObjImport.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json PkgConfig::PCRE2)

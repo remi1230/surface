@@ -65,6 +65,7 @@ private:
 	void importSceneFile(const std::string& path);
 	void exportSceneFile();
 	void exportMeshFile(bool stl);
+	void importObjFile();
 	std::string suggestedName() const;
 	void pollHistory(double now);
 	void undo();
@@ -110,6 +111,7 @@ private:
 	ShaderEditor geometryEditor_{"Éditeur de maillage", 120.0f};
 	bool showGeometryEditor_ = false;
 	int geometryShaderIndex_ = 0;
+	std::string importedName_;   ///< Fichier OBJ affiché (vide : surface des équations)
 
 	ViewState view_;
 	OrbitCamera camera_;

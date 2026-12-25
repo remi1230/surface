@@ -276,6 +276,10 @@ void App::loadGeometryShader(int index, bool apply) {
 }
 
 void App::useEquations() {
+	if (surface_->importedMode()) {
+		importedName_.clear();
+		surface_->clearImportedMesh(params_);
+	}
 	surface_->setPositionOverride(params_, std::nullopt, 1);
 	geometryEditor_.load(geometryDocument(""));
 }
@@ -346,6 +350,7 @@ void App::handleKeyShortcuts() {
 	// Les autres raccourcis suivent le caractère tapé (comme event.key), donc la disposition du clavier.
 	for (ImWchar c : io.InputQueueCharacters) {
 		switch (c) {
+		case 'o': importObjFile(); break;
 		case 'p':
 			if (auto path = FileDialog::open("Ouvrir une scène", FileDialog::userDirectory("DOCUMENTS"), "Scène JSON", "*.json"))
 				importSceneFile(*path);
@@ -467,7 +472,7 @@ void App::selectForm(int index) {
 	camera_.viewOnAxis(forms_[index].orient);
 	// Choisir une forme quitte le maillage GLSL de l'éditeur (glo.geometryShaderCode = null).
 	if (surface_) {
-		if (surface_->positionOverride()) useEquations();
+		if (surface_->positionOverride() || surface_->importedMode()) useEquations();
 		else surface_->rebuild(params_);
 	}
 }
@@ -522,7 +527,7 @@ void App::run() {
 
 		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
 			surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
-			surface_->positionOverride().has_value(),
+			surface_->positionOverride().has_value(), importedName_,
 			recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
 		PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
 		if (actions.toggleUvToXy) {

@@ -38,6 +38,7 @@ const char* kVarNames[13] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "
 } // namespace
 
 SurfaceMesh::~SurfaceMesh() {
+	if (importBuffers_[0]) glDeleteBuffers(2, importBuffers_);
 	if (ebo_) glDeleteBuffers(1, &ebo_);
 	if (vao_) glDeleteVertexArrays(1, &vao_);
 }
@@ -113,6 +114,24 @@ bool SurfaceMesh::setPositionOverride(const SurfaceParams& params, std::optional
 	return true;
 }
 
+bool SurfaceMesh::setImportedMesh(const SurfaceParams& params, const ImportedGrid& grid) {
+	if (!importBuffers_[0]) glGenBuffers(2, importBuffers_);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, importBuffers_[0]);
+	glBufferData(GL_SHADER_STORAGE_BUFFER, GLsizeiptr(grid.positions.size() * sizeof(glm::vec3)), grid.positions.data(), GL_STATIC_DRAW);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, importBuffers_[1]);
+	glBufferData(GL_SHADER_STORAGE_BUFFER, GLsizeiptr(grid.normals.size() * sizeof(glm::vec3)), grid.normals.data(), GL_STATIC_DRAW);
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+	imported_ = true;
+	return rebuild(params);
+}
+
+void SurfaceMesh::clearImportedMesh(const SurfaceParams& params) {
+	if (!imported_) return;
+	imported_ = false;
+	if (importBuffers_[0]) { glDeleteBuffers(2, importBuffers_); importBuffers_[0] = importBuffers_[1] = 0; }
+	rebuild(params);
+}
+
 bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	// Code de l'éditeur de maillage (_positionEditorCode) ou équations du système de coordonnées.
 	positionCode_ = positionOverride_ ? *positionOverride_ : buildPositionGLSL(params);
@@ -121,6 +140,7 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 		? "#line " + std::to_string(positionLine_) + " 2\n" + *positionOverride_ + "\n#line 100000 0\n"
 		: positionCode_);
 	replaceFirst(vertexSrc, "//@NORMAL_ROTATION@", buildNormalRotationGLSL(params));
+	if (imported_) replaceFirst(vertexSrc, "#version 460 core\n", "#version 460 core\n#define IMPORTED_MESH\n");
 	replaceFirst(vertexSrc, "//@DEFORMATION_CODE@",
 		buildDeformationGLSL(params, deformCode_ ? &*deformCode_ : nullptr, deformLine_));
 
@@ -255,7 +275,12 @@ int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params,
 	prog.set("uSymCenter", params.centerSymmetry);
 	prog.set("uSymAdditive", params.addSymmetry ? 1 : 0);
 	// Nombre de copies : comme countSyms (js/ribbon.js).
-	const int copies = params.addSymmetry ? 1 + (symX - 1) + (symY - 1) + (symZ - 1) : symX * symY * symZ;
+	// Un maillage importé n'a pas de copies de symétrie (comme en mode import sur le web).
+	const int copies = imported_ ? 1 : params.addSymmetry ? 1 + (symX - 1) + (symY - 1) + (symZ - 1) : symX * symY * symZ;
+	if (imported_) {
+		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, importBuffers_[0]);
+		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, importBuffers_[1]);
+	}
 
 	// Shader couleur : mêmes valeurs que updateAllUniforms (js/GPUShaderMesh.js).
 	prog.set("invcol", shading.invcol ? 1.0f : 0.0f);
@@ -307,7 +332,7 @@ bool SurfaceMesh::captureGeometry(const SurfaceParams& params, const ShadingPara
 
 	const size_t verticesPerCopy = size_t(params.stepsU + 1) * size_t(params.stepsV + 1);
 	const int symX = std::max(params.symmetrizeX, 1), symY = std::max(params.symmetrizeY, 1), symZ = std::max(params.symmetrizeZ, 1);
-	const size_t copies = params.addSymmetry ? size_t(1 + (symX - 1) + (symY - 1) + (symZ - 1)) : size_t(symX) * symY * symZ;
+	const size_t copies = imported_ ? 1 : params.addSymmetry ? size_t(1 + (symX - 1) + (symY - 1) + (symZ - 1)) : size_t(symX) * symY * symZ;
 	const size_t total = verticesPerCopy * copies;
 	constexpr size_t kMaxVertices = 40'000'000;   // ~1 Go de positions + normales en mémoire vidéo
 	if (total > kMaxVertices) {

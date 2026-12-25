@@ -45,6 +45,13 @@ out vec3 vNormal;
 out vec2 vUV;
 out vec2 vUVParams;
 
+#ifdef IMPORTED_MESH
+// Maillage importé (createImportVertexShader) : positions et normales lues dans le fichier,
+// envoyées une fois au GPU ; le sommet gl_VertexID est (i, j) dans la grille.
+layout(std430, binding = 0) readonly buffer ImportedPositions { float importedPositions[]; };
+layout(std430, binding = 1) readonly buffer ImportedNormals { float importedNormals[]; };
+#endif
+
 // Équivalents des attributs de la version web, renseignés en tête de main() :
 // aIndex = (i, j) dans la grille, position = indice de la copie de symétrie.
 vec2 aIndex;
@@ -203,6 +210,15 @@ void main() {
 	float u = uMinU + i * uStepU;
 	float v = uMinV + j * uStepV;
 
+#ifdef IMPORTED_MESH
+	int base = 3 * gl_VertexID;
+	vec3 pos = vec3(importedPositions[base], importedPositions[base + 1], importedPositions[base + 2]);
+	vec3 normal = normalize(vec3(importedNormals[base], importedNormals[base + 1], importedNormals[base + 2]));
+	if (any(isnan(normal)) || any(isinf(normal))) {
+		float posLen = length(pos);
+		normal = posLen > 0.001 ? pos / posLen : vec3(0.0, 1.0, 0.0);
+	}
+#else
 	// ETAPE 1 : position au point (u, v)
 	vec3 pos = computePosition(u, v, i, j);
 
@@ -222,6 +238,7 @@ void main() {
 		float posLen = length(pos);
 		normal = posLen > 0.001 ? pos / posLen : vec3(0.0, 1.0, 0.0);
 	}
+#endif
 
 	// ETAPE 3a : rotation utilisateur de la normale de déformation
 	vec3 deformNormal = normal;

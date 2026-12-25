@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <filesystem>
+#include <cmath>
 #include <fstream>
 
 #include <GLFW/glfw3.h>
@@ -13,6 +14,7 @@
 
 #include "app/FileDialog.h"
 #include "core/MeshExport.h"
+#include "core/ObjImport.h"
 
 using nlohmann::json;
 
@@ -69,6 +71,11 @@ json App::snapshot(bool withCamera) const {
 }
 
 void App::restoreScene(const json& scene, RestoreMode mode) {
+	// Une scène décrit une surface par ses équations : on quitte un éventuel maillage importé.
+	if (surface_->importedMode()) {
+		importedName_.clear();
+		surface_->clearImportedMesh(params_);
+	}
 	SceneMeta meta;
 	applySceneJson(scene, params_, shading_, meta);
 	sceneMeta_ = meta;
@@ -212,6 +219,28 @@ void App::exportMeshFile(bool stl) {
 	}
 }
 
+void App::importObjFile() {
+	auto path = FileDialog::open("Importer un maillage OBJ", FileDialog::userDirectory("DOCUMENTS"), "Maillage OBJ", "*.obj");
+	if (!path) return;
+	try {
+		const ImportedGrid grid = importOBJGrid(*path);
+		params_.stepsU = grid.stepsU;
+		params_.stepsV = grid.stepsV;
+		if (!surface_->setImportedMesh(params_, grid)) throw std::runtime_error(surface_->error());
+		importedName_ = std::filesystem::path(*path).filename().string();
+
+		// Cadrage comme camera.focusOn : cible au centre, distance d'après la sphère englobante.
+		glm::vec3 lo(1e30f), hi(-1e30f);
+		for (const glm::vec3& p : grid.positions) { lo = glm::min(lo, p); hi = glm::max(hi, p); }
+		const float sphere = 0.5f * glm::length(hi - lo);
+		camera_.target = 0.5f * (lo + hi);
+		camera_.radius = std::max(sphere / std::sin(camera_.fov * 0.5f), 0.1f);
+		notify("Maillage importé : " + *path + " (" + std::to_string(grid.stepsU + 1) + " × " + std::to_string(grid.stepsV + 1) + ")");
+	} catch (const std::exception& e) {
+		notify("Import OBJ impossible : " + std::string(e.what()), true);
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Historique
 // ---------------------------------------------------------------------------
@@ -269,6 +298,7 @@ void App::drawMenuBar() {
 		}
 		ImGui::Separator();
 		if (ImGui::MenuItem("Enregistrer la scène...", "Ctrl+S")) exportSceneFile();
+		if (ImGui::MenuItem("Importer un OBJ...", "O", false, FileDialog::available())) importObjFile();
 		if (ImGui::MenuItem("Exporter en OBJ...")) exportMeshFile(false);
 		if (ImGui::MenuItem("Exporter en STL...")) exportMeshFile(true);
 		ImGui::Separator();

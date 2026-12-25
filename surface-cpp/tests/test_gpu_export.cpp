@@ -17,6 +17,7 @@
 #include "core/FragmentGLSL.h"
 #include "core/Forms.h"
 #include "core/MeshExport.h"
+#include "core/ObjImport.h"
 #include "core/Scene.h"
 #include "render/OrbitCamera.h"
 #include "render/SurfaceMesh.h"
@@ -92,6 +93,33 @@ int main() {
 			mesh.captureGeometry(single, shading, view, camera, one, error);
 			CHECK(one.positions.size() == perCopy);
 			CHECK(!one.positions.empty() && glm::length(one.positions[perCopy / 2] - geometry.positions[perCopy / 2]) < 1e-4f);
+		}
+
+		// ---- Aller-retour OBJ : export, import en grille, affichage du maillage importé ----
+		{
+			SurfaceParams single = params;
+			single.symmetrizeZ = 1;
+			single.position = glm::vec3(0.0f);
+			ExportGeometry original;
+			mesh.captureGeometry(single, shading, view, camera, original, error);
+			const std::string path = (tmp / "surface_roundtrip.surface.obj").string();
+			writeOBJ(path, original);
+			const ImportedGrid grid = importOBJGrid(path);
+			CHECK(grid.stepsU == single.stepsU && grid.stepsV == single.stepsV);
+			float maxDiff = 0.0f;
+			for (size_t k = 0; k < grid.positions.size() && k < original.positions.size(); ++k)
+				maxDiff = std::max(maxDiff, glm::length(grid.positions[k] - original.positions[k]));
+			CHECK(maxDiff < 1e-3f);
+
+			CHECK(mesh.setImportedMesh(single, grid));
+			ExportGeometry reread;
+			CHECK(mesh.captureGeometry(single, shading, view, camera, reread, error));
+			float maxReread = 0.0f;
+			for (size_t k = 0; k < reread.positions.size() && k < original.positions.size(); ++k)
+				maxReread = std::max(maxReread, glm::length(reread.positions[k] - original.positions[k]));
+			CHECK(reread.positions.size() == original.positions.size() && maxReread < 1e-3f);
+			mesh.clearImportedMesh(params);
+			std::filesystem::remove(path);
 		}
 
 		// ---- Fichiers ----

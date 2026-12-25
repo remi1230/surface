@@ -57,8 +57,23 @@ l'équation de déformation, et est enregistré dans `~/.local/share/surface/nor
   choisie ou plein cadre (×1 ou ×2) ; en **boucle parfaite**, la caméra tourne et la prise
   s'arrête exactement au bout d'un tour.
 
+- **Importer un OBJ** : un OBJ en grille (ceux qu'exporte l'application, `.surface.obj`) est
+  remis en grille u × v comme sur le web ; ses sommets vont une fois au GPU (SSBO) et les
+  vagues, la déformation et les shaders couleur continuent de s'appliquer.
+
 Les boîtes de dialogue utilisent `zenity` (installé avec GNOME) ; sans lui, les fichiers vont
 directement dans `~/Documents`.
+
+## Éditeur de maillage, repères, raccourcis
+
+- **Éditeur de maillage** (section Équations) : du GLSL qui écrit `outPos` remplace les
+  équations ; les directives `@stepsU`, `@stepsV`, `@uRange`, `@vRange` de l'en-tête sont relues.
+- **Repères** : grille graduée, axes et plans XY / XZ / YZ.
+- **Raccourcis du web** (hors champs de saisie et éditeurs) : `+`/`-` zoom, `7 8 4 5 0 1 6 9`
+  pas de u et v, `;`/`,` écriture courte/longue, Espace ou F9 pause, F8/F10 temps ∓0,25,
+  `'` u/v ↔ X/Y, `$` surface aléatoire, `u`/`j` résolution ×2/÷2, `p` ouvrir une scène,
+  Maj+B fil de fer, Maj+V recadrer, Maj+H caméra à l'origine, Maj+Q recopier X, Maj+L boucle
+  vidéo, Alt+`+`/`-` vitesse de rotation.
 
 ## Symétrisation et déformations
 
@@ -113,4 +128,5 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 3. ✅ Shaders de couleur, éclairage, éditeur GLSL avec erreurs à la ligne
 4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
 5. ✅ Scènes JSON (compatibles web), export OBJ/STL, historique, vidéo, rotation automatique
-6. Reste de l'interface et raccourcis
+6. En cours : ✅ finitions (police, raccourcis, repères, éditeur de maillage, import OBJ) ;
+   travelling cinématique et prise plein écran ; mode marche

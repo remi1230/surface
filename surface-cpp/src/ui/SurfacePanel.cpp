@@ -36,6 +36,13 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	ImGui::Text("%.0f i/s  |  %d sommets  |  calcul 100 %% GPU", info.fps, (params.stepsU + 1) * (params.stepsV + 1));
 	ImGui::Separator();
 
+	if (!info.importedName.empty()) {
+		ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.6f, 1.0f), "Maillage importé : %s (%d × %d)", info.importedName.c_str(),
+			params.stepsU + 1, params.stepsV + 1);
+		if (ImGui::Button("Revenir aux équations##import")) actions.useEquations = true;
+		ImGui::Separator();
+	}
+
 	// ---------------- Forme ----------------
 	if (ImGui::CollapsingHeader("Forme##section", ImGuiTreeNodeFlags_DefaultOpen)) {
 		int coords = int(params.coordsType);
@@ -171,8 +178,11 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::Checkbox("u d'un seul signe", &params.uOneSign);
 		ImGui::SameLine();
 		ImGui::Checkbox("v d'un seul signe", &params.vOneSign);
+		// La résolution d'un maillage importé est celle de sa grille.
+		ImGui::BeginDisabled(!info.importedName.empty());
 		ImGui::SliderInt("Pas u", &params.stepsU, 2, 1024);
 		ImGui::SliderInt("Pas v", &params.stepsV, 2, 1024);
+		ImGui::EndDisabled();
 	}
 
 	// ---------------- Variables A..M ----------------

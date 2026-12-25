@@ -37,7 +37,8 @@ struct PanelInfo {
 	bool recording;          ///< Prise vidéo en cours
 	bool stopPending;
 	bool uvToXy;             ///< État de la bascule u/v -> X/Y
-	bool geometryActive;     ///< Le maillage GLSL de l'éditeur remplace les équations        ///< Arrêt demandé, en attente de la fin du tour (boucle)
+	bool geometryActive;     ///< Le maillage GLSL de l'éditeur remplace les équations
+	const std::string& importedName;   ///< OBJ importé affiché (vide sinon)        ///< Arrêt demandé, en attente de la fin du tour (boucle)
 	int recordedFrames;
 	float fps;
 };

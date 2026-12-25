@@ -8,6 +8,7 @@
 
 #include "core/FragmentGLSL.h"
 #include "core/MeshExport.h"
+#include "core/ObjImport.h"
 #include "core/Params.h"
 #include "gl/ShaderProgram.h"
 
@@ -51,6 +52,13 @@ public:
 	const std::optional<std::string>& positionOverride() const { return positionOverride_; }
 	/// Erreurs du code de maillage, numérotées comme les lignes de son éditeur.
 	const std::vector<ShaderError>& positionErrors() const { return positionErrors_; }
+
+	/// Affiche un maillage importé (OBJ remis en grille) à la place des équations ; vagues,
+	/// déformation et shaders couleur continuent de s'appliquer. `params.stepsU/V` doivent
+	/// valoir la taille de la grille.
+	bool setImportedMesh(const SurfaceParams& params, const ImportedGrid& grid);
+	void clearImportedMesh(const SurfaceParams& params);
+	bool importedMode() const { return imported_; }
 
 	/// Texte d'éditeur correspondant à une entrée stockée.
 	std::string editorSourceFor(const std::string& entry);
@@ -101,6 +109,9 @@ private:
 	std::string positionCode_;
 	std::string vertexSource_;   ///< Dernier vertex shader compilé (réutilisé pour l'export)
 	std::vector<uint32_t> indices_;   ///< Copie CPU des indices (pour l'export)
+
+	bool imported_ = false;
+	GLuint importBuffers_[2] = {0, 0};   ///< SSBO positions et normales du maillage importé
 
 	GLuint vao_ = 0;
 	GLuint ebo_ = 0;

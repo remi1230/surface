@@ -8,12 +8,12 @@
 
 using nlohmann::json;
 
-std::string ShaderLibrary::defaultUserPath() {
+std::string ShaderLibrary::defaultUserPath(const std::string& fileName) {
 	std::filesystem::path base;
 	if (const char* xdg = std::getenv("XDG_DATA_HOME"); xdg && *xdg) base = xdg;
 	else if (const char* home = std::getenv("HOME"); home && *home) base = std::filesystem::path(home) / ".local/share";
 	else base = ".";
-	return (base / "surface" / "fragment_shaders.json").string();
+	return (base / "surface" / fileName).string();
 }
 
 void ShaderLibrary::load(const std::string& builtinPath, const std::string& userPath) {

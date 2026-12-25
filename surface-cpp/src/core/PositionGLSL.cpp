@@ -84,3 +84,59 @@ std::string buildPositionGLSL(const SurfaceParams& params) {
 			+ rotations + kSecondaryRotations;
 	}
 }
+
+std::string buildNormalRotationGLSL(const SurfaceParams& params) {
+	auto trimmed = [](const std::string& str) {
+		size_t b = str.find_first_not_of(" \t\r\n"), e = str.find_last_not_of(" \t\r\n");
+		return b == std::string::npos ? std::string() : str.substr(b, e - b + 1);
+	};
+	const std::string alphaText = trimmed(params.textInputNormalAlpha);
+	const std::string betaText = trimmed(params.textInputNormalBeta);
+	if (alphaText.empty() && betaText.empty()) return "";
+
+	const Transpiler& tr = Transpiler::instance();
+	const std::string glslAlpha = alphaText.empty() ? "0.0" : tr.toGLSL(alphaText, params.textInputEvalX, params.textInputEvalY);
+	const std::string glslBeta = betaText.empty() ? "0.0" : tr.toGLSL(betaText, params.textInputEvalX, params.textInputEvalY);
+
+	const std::string betaBlock = betaText.empty() ? "" : R"(
+		if (normBeta != 0.0) {
+			float c = cos(normBeta);
+			float s = sin(normBeta);
+			float tx = deformNormal.x * c + deformNormal.z * s;
+			float tz = -deformNormal.x * s + deformNormal.z * c;
+			deformNormal.x = tx;
+			deformNormal.z = tz;
+		})";
+	const std::string alphaBlock = alphaText.empty() ? "" : R"(
+		if (normAlpha != 0.0) {
+			float c = cos(normAlpha);
+			float s = sin(normAlpha);
+			float tx = deformNormal.x * c - deformNormal.y * s;
+			float ty = deformNormal.x * s + deformNormal.y * c;
+			deformNormal.x = tx;
+			deformNormal.y = ty;
+		})";
+
+	return R"(
+	{
+		float x = pos.x, y = pos.y, z = pos.z;
+		float xN = deformNormal.x, yN = deformNormal.y, zN = deformNormal.z;
+		gx = x; gy = y; gz = z;
+		gu = u; gv = v;
+		gxN = xN; gyN = yN; gzN = zN;
+		float normBeta  = )" + glslBeta + R"(;
+		float normAlpha = )" + glslAlpha + ";" + betaBlock + alphaBlock + R"(
+	})";
+}
+
+std::string buildDeformationGLSL(const SurfaceParams& params, const std::string* editorCode, int editorLine) {
+	if (editorCode) {
+		// Après le code de l'éditeur, on revient à la numérotation du shader généré (source 0).
+		return "float result = 0.0;\n#line " + std::to_string(editorLine) + " 1\n" + *editorCode
+			+ "\n#line 100000 0\n\treturn result;";
+	}
+	if (params.textInputSymR.find_first_not_of(" \t\r\n") != std::string::npos) {
+		return "return " + Transpiler::instance().toGLSL(params.textInputSymR, params.textInputEvalX, params.textInputEvalY) + ";";
+	}
+	return "return 0.0;";
+}

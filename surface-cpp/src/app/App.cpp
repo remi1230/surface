@@ -1,9 +1,11 @@
 #include "app/App.h"
 
-#include <cstdio>
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <vector>
+
+#include <nlohmann/json.hpp>
 
 #include <epoxy/gl.h>
 #include <GLFW/glfw3.h>
@@ -94,7 +96,7 @@ bool App::init() {
 
 	// Shaders couleur : catalogue web + modifications de l'utilisateur.
 	try {
-		shaders_.load(std::string(SURFACE_DATA_DIR) + "/fragment_shaders.json", ShaderLibrary::defaultUserPath());
+		shaders_.load(std::string(SURFACE_DATA_DIR) + "/fragment_shaders.json", ShaderLibrary::defaultUserPath("fragment_shaders.json"));
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
@@ -104,6 +106,17 @@ bool App::init() {
 		std::string header = readTextFile(dir + "/surface.frag.glsl");
 		header = header.substr(0, header.find("#include \"fragment_utils.glsl\""));
 		editor_.setReference(header + readTextFile(dir + "/fragment_utils.glsl"));
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "%s\n", e.what());
+	}
+
+	// Shaders de déformation : catalogue web + modifications, en-tête et pied de l'éditeur.
+	try {
+		deformShaders_.load(std::string(SURFACE_DATA_DIR) + "/normal_shaders.json", ShaderLibrary::defaultUserPath("normal_shaders.json"));
+		const auto editorParts = nlohmann::json::parse(readTextFile(std::string(SURFACE_DATA_DIR) + "/normal_editor.json"));
+		deformHeader_ = editorParts.value("header", "");
+		deformFooter_ = editorParts.value("footer", "");
+		deformEditor_.setReference(readTextFile(std::string(SURFACE_SHADER_DIR) + "/utils.glsl"));
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
@@ -123,7 +136,53 @@ bool App::init() {
 	editor_.load(text);
 	editor_.setErrors(surface_->fragmentErrors());
 	showEditor_ = std::getenv("SURFACE_EDITOR") != nullptr;   // ouvre l'éditeur au démarrage
+	loadDeformShader(0);
 	return true;
+}
+
+void App::loadDeformShader(int index) {
+	if (index < 0 || size_t(index) >= deformShaders_.size()) return;
+	deformShaderIndex_ = index;
+	// Comme l'éditeur Monaco de déformation : choisir un shader le charge, Ctrl+S l'applique.
+	deformEditor_.load(deformHeader_ + deformShaders_.entry(size_t(index)) + deformFooter_);
+}
+
+void App::applyDeformEditor() {
+	// Le code utile est entre « float result = 0.0; » et « return result; » (compileBtnNormal).
+	static const std::string startTag = "float result = 0.0;";
+	static const std::string endTag = "return result;";
+	const std::string text = deformEditor_.text();
+	const size_t start = text.find(startTag);
+	const size_t end = start == std::string::npos ? std::string::npos : text.find(endTag, start);
+	if (start == std::string::npos || end == std::string::npos) {
+		deformEditor_.setErrors({{0, "Repères manquants : « float result = 0.0; » ou « return result; »."}});
+		return;
+	}
+	const size_t from = start + startTag.size();
+	const std::string code = text.substr(from, end - from);
+	const int line = 1 + int(std::count(text.begin(), text.begin() + long(from), '\n'));
+
+	const bool ok = surface_->setDeformationCode(params_, code, line);
+	std::vector<ShaderError> errors = surface_->deformationErrors();
+	if (!ok && errors.empty()) errors.push_back({0, surface_->error()});   // erreur hors de l'éditeur
+	deformEditor_.setErrors(errors);
+	if (ok && code != deformShaders_.entry(size_t(deformShaderIndex_))) deformShaders_.setEntry(size_t(deformShaderIndex_), code);
+}
+
+void App::handleDeformEditorActions(const ShaderEditorActions& actions) {
+	const size_t current = size_t(deformShaderIndex_);
+	try {
+		if (actions.select >= 0) loadDeformShader(actions.select);
+		else if (actions.compile) applyDeformEditor();
+		else if (actions.revert) { deformShaders_.revert(current); loadDeformShader(int(current)); }
+		else if (actions.duplicate) loadDeformShader(int(deformShaders_.duplicate(current)));
+		else if (actions.remove) {
+			deformShaders_.remove(current);
+			loadDeformShader(int(std::min(current, deformShaders_.size() - 1)));
+		}
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "Enregistrement des shaders de déformation : %s\n", e.what());
+	}
 }
 
 void App::selectShader(int index) {
@@ -211,11 +270,19 @@ void App::run() {
 		// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 
-		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_, ImGui::GetIO().Framerate};
+		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
+			surface_->hasDeformationCode(), ImGui::GetIO().Framerate};
 		PanelActions actions = drawSurfacePanel(params_, shading_, view_, info);
 		if (actions.selectedShader >= 0) selectShader(actions.selectedShader);
 		if (actions.openShaderEditor) showEditor_ = true;
+		if (actions.openDeformEditor) showDeformEditor_ = true;
+		// Taper une équation de déformation remplace le code de l'éditeur (comme le web).
+		if (actions.clearDeformCode && surface_->hasDeformationCode()) {
+			surface_->setDeformationCode(params_, std::nullopt, 1);
+			actions.rebuildShader = false;
+		}
 		if (showEditor_) handleEditorActions(editor_.draw(shaders_, shading_.shaderIndex, &showEditor_));
+		if (showDeformEditor_) handleDeformEditorActions(deformEditor_.draw(deformShaders_, deformShaderIndex_, &showDeformEditor_));
 		if (actions.selectedForm >= 0) selectForm(actions.selectedForm);
 		else if (actions.rebuildShader) surface_->rebuild(params_);
 		if (actions.resetCamera) {

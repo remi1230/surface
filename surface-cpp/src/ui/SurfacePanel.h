@@ -15,6 +15,8 @@ struct PanelActions {
 	int selectedForm = -1;   ///< Indice dans le catalogue, -1 si aucune forme choisie
 	int selectedShader = -1; ///< Shader couleur choisi, -1 si inchangé
 	bool openShaderEditor = false;
+	bool openDeformEditor = false;
+	bool clearDeformCode = false;   ///< L'équation de déformation remplace le code de l'éditeur
 };
 
 /** Données affichées par le panneau, en lecture seule. */
@@ -24,6 +26,7 @@ struct PanelInfo {
 	const std::string& shaderError;
 	const std::string& positionCode;
 	const ShaderLibrary& shaders;
+	bool deformCodeActive;   ///< Le code de l'éditeur de déformation est appliqué
 	float fps;
 };
 

@@ -27,8 +27,9 @@ std::string label(const ShaderLibrary& library, size_t i) {
 
 } // namespace
 
-ShaderEditor::ShaderEditor()
-	: editor_(std::make_unique<TextEditor>()), reference_(std::make_unique<TextEditor>()) {
+ShaderEditor::ShaderEditor(std::string title, float rightOffset)
+	: title_(std::move(title)), rightOffset_(rightOffset),
+	  editor_(std::make_unique<TextEditor>()), reference_(std::make_unique<TextEditor>()) {
 	configure(*editor_);
 	configure(*reference_);
 	reference_->SetReadOnlyEnabled(true);
@@ -62,9 +63,9 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 
 	// Première ouverture : à droite de l'écran, pour ne pas masquer le panneau principal.
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
-	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 840.0f, viewport->WorkPos.y + 40.0f), ImGuiCond_FirstUseEver);
+	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 840.0f - rightOffset_, viewport->WorkPos.y + 40.0f + rightOffset_ * 0.5f), ImGuiCond_FirstUseEver);
 	ImGui::SetNextWindowSize(ImVec2(820, 760), ImGuiCond_FirstUseEver);
-	if (!ImGui::Begin("Shader couleur", open)) {
+	if (!ImGui::Begin(title_.c_str(), open)) {
 		ImGui::End();
 		return actions;
 	}
@@ -82,7 +83,7 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 		ImGui::EndCombo();
 	}
 	ImGui::SameLine();
-	if (ImGui::Button("Compiler (Ctrl+S)")) actions.compile = true;
+	if (ImGui::Button("Appliquer (Ctrl+S)")) actions.compile = true;
 	ImGui::SameLine();
 	if (ImGui::Button("Dupliquer")) actions.duplicate = true;
 	if (current >= 0 && library.isModified(size_t(current))) {
@@ -103,7 +104,7 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 
 	const bool dirty = editor_->GetUndoIndex() != savedUndoIndex_;
 	ImGui::SameLine();
-	ImGui::TextDisabled(dirty ? "modifié, non compilé" : "");
+	ImGui::TextDisabled(dirty ? "modifié, non appliqué" : "");
 
 	// ---------------- Onglets ----------------
 	if (ImGui::BeginTabBar("##tabs")) {
@@ -136,7 +137,7 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 			ImGui::EndTabItem();
 		}
 		if (ImGui::BeginTabItem("Référence")) {
-			ImGui::TextDisabled("En-tête commun à tous les shaders couleur : uniforms, macros, fonctions utilitaires.");
+			ImGui::TextDisabled("En-tête commun : uniforms, macros, fonctions utilitaires (lecture seule).");
 			reference_->Render("##reference");
 			ImGui::EndTabItem();
 		}

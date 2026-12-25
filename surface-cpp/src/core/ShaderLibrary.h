@@ -35,8 +35,8 @@ public:
 
 	const std::string& userPath() const { return userPath_; }
 
-	/// Chemin par défaut du fichier utilisateur.
-	static std::string defaultUserPath();
+	/// Chemin par défaut d'un fichier utilisateur ($XDG_DATA_HOME/surface/<fileName>).
+	static std::string defaultUserPath(const std::string& fileName);
 
 private:
 	struct Item {

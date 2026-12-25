@@ -34,6 +34,19 @@ Les 226 shaders de la version web sont repris tels quels (`data/fragment_shaders
 `~/.local/share/surface/fragment_shaders.json` (modifications et créations ; les originaux
 ne sont jamais réécrits, « Rétablir l'original » annule une modification).
 
+Les shaders de déformation (« Éditer la déformation... ») fonctionnent de la même façon :
+le code entre `float result = 0.0;` et `return result;` est appliqué par Ctrl+S, remplace
+l'équation de déformation, et est enregistré dans `~/.local/share/surface/normal_shaders.json`.
+
+## Symétrisation et déformations
+
+Tout reste calculé dans le vertex shader : les copies de symétrie sont des instances
+(`gl_InstanceID` donne la copie), le blender, les vagues le long des normales, la rotation
+de la normale et la déformation sont évalués par sommet, et les transformations du maillage
+passent par sa matrice monde. Seul le damier modifie la liste d'indices (côté CPU, sans
+géométrie) ; il s'applique à chaque copie de symétrie, alors que le web l'applique au
+maillage entier — le motif peut donc différer légèrement quand la symétrie est active.
+
 ## Tests
 
 ```bash
@@ -41,8 +54,8 @@ ctest --test-dir build --output-on-failure
 ```
 
 - `transpiler` : le transpileur C++ doit produire exactement la même sortie que le transpileur JS original.
-- `forms_compile` : chaque forme et chacun des 226 shaders couleur doivent compiler sur le GPU,
-  et les erreurs doivent être signalées à la bonne ligne de l'éditeur.
+- `forms_compile` : chaque forme, chacun des 226 shaders couleur et les shaders de déformation
+  doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
 - `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés.
 
 ## Données reprises de la version web
@@ -72,6 +85,6 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 1. ✅ Squelette : fenêtre, ImGui, caméra orbitale, surface 100 % GPU
 2. ✅ Transpileur de la notation abrégée, 3 systèmes de coordonnées, 51 formes prédéfinies
 3. ✅ Shaders de couleur, éclairage, éditeur GLSL avec erreurs à la ligne
-4. Transformations, symétrisation, vagues, blender, couleurs
+4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
 5. Import/export JSON/OBJ/STL, historique, vidéo
 6. Reste de l'interface et raccourcis

@@ -27,6 +27,9 @@ private:
 	void selectForm(int index);
 	void selectShader(int index);
 	void handleEditorActions(const ShaderEditorActions& actions);
+	void loadDeformShader(int index);
+	void applyDeformEditor();
+	void handleDeformEditorActions(const ShaderEditorActions& actions);
 
 	GLFWwindow* window_ = nullptr;
 	bool imguiReady_ = false;
@@ -36,8 +39,16 @@ private:
 	int currentForm_ = -1;
 	ShadingParams shading_;
 	ShaderLibrary shaders_;
-	ShaderEditor editor_;
+	ShaderEditor editor_{"Shader couleur"};
 	bool showEditor_ = false;
+
+	// Shaders de déformation (normalShaders) et leur éditeur.
+	ShaderLibrary deformShaders_;
+	ShaderEditor deformEditor_{"Shader de déformation", 60.0f};
+	bool showDeformEditor_ = false;
+	int deformShaderIndex_ = 0;
+	std::string deformHeader_;   ///< normalShaderHeader, affiché autour du code
+	std::string deformFooter_;
 	ViewState view_;
 	OrbitCamera camera_;
 	// Pointeur : les ressources GL doivent être libérées avant la destruction du contexte.

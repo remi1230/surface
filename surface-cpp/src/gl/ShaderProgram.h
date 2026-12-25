@@ -33,6 +33,7 @@ public:
 	void set(const char* name, int value);
 	void set(const char* name, const glm::vec2& value);
 	void set(const char* name, const glm::vec3& value);
+	void set(const char* name, const glm::vec4& value);
 	void set(const char* name, const glm::mat4& value);
 
 private:

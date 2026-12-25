@@ -268,7 +268,7 @@ std::string composeFragmentShader(const std::string& fragTemplate, const EditorP
 }
 
 std::vector<ShaderError> parseShaderLog(const std::string& log) {
-	static const std::regex located(R"(^\s*\d+:(\d+)\(\d+\):\s*(.*)$)");
+	static const std::regex located(R"(^\s*(\d+):(\d+)\(\d+\):\s*(.*)$)");
 	std::vector<ShaderError> errors;
 	size_t start = 0;
 	while (start < log.size()) {
@@ -281,7 +281,7 @@ std::vector<ShaderError> parseShaderLog(const std::string& log) {
 		// Les avertissements (p. ex. « vSpherePos used uninitialized ») ne bloquent rien.
 		if (line.find("error") == std::string::npos) continue;
 		std::smatch m;
-		if (std::regex_match(line, m, located)) errors.push_back({std::stoi(m[1].str()), m[2].str()});
+		if (std::regex_match(line, m, located)) errors.push_back({std::stoi(m[2].str()), m[3].str(), std::stoi(m[1].str())});
 		else errors.push_back({0, trim(line)});
 	}
 	return errors;

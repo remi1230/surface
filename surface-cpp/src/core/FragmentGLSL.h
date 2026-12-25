@@ -70,6 +70,7 @@ std::string renameBareMacroNames(const std::string& code);
 struct ShaderError {
 	int line = 0;
 	std::string message;
+	int source = 0;   ///< Numéro de chaîne source du compilateur (directive `#line N source`)
 };
 /// Analyse un journal du compilateur GLSL de Mesa (« 0:12(5): error: ... »).
 std::vector<ShaderError> parseShaderLog(const std::string& log);

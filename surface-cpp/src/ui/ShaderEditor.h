@@ -19,13 +19,15 @@ struct ShaderEditorActions {
 };
 
 /**
- * Fenêtre « Shader couleur » : éditeur GLSL (ImGuiColorTextEdit) équivalent de
- * l'éditeur Monaco de la version web, avec les erreurs marquées dans la marge,
- * et un onglet de référence (uniforms, macros, utilitaires) en lecture seule.
+ * Fenêtre d'édition GLSL (ImGuiColorTextEdit), équivalent des éditeurs Monaco de la
+ * version web : shaders couleur et shaders de déformation. Les erreurs sont marquées
+ * dans la marge ; un onglet de référence en lecture seule montre l'en-tête commun.
  */
 class ShaderEditor {
 public:
-	ShaderEditor();
+	/// `title` : titre (et identifiant ImGui) de la fenêtre ; `rightOffset` : décalage
+	/// horizontal de la première ouverture, pour ne pas empiler deux éditeurs.
+	ShaderEditor(std::string title, float rightOffset = 0.0f);
 	~ShaderEditor();
 
 	void setReference(const std::string& text);
@@ -40,6 +42,8 @@ public:
 	ShaderEditorActions draw(const ShaderLibrary& library, int current, bool* open);
 
 private:
+	std::string title_;
+	float rightOffset_ = 0.0f;
 	std::unique_ptr<TextEditor> editor_;
 	std::unique_ptr<TextEditor> reference_;
 	std::vector<ShaderError> errors_;

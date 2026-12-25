@@ -1,10 +1,11 @@
 #version 460 core
 
 // ============================================================
-// SURFACE — vertex shader, calcul 100 % GPU
-// Aucun attribut de sommet : (i, j) se déduisent de gl_VertexID.
+// SURFACE — vertex shader, calcul 100 % GPU (portage de createVertexShader,
+// js/GPUShaderMesh.js). Aucun attribut de sommet :
+//   - (i, j) se déduisent de gl_VertexID ;
+//   - la copie de symétrie (sx, sy, sz) se déduit de gl_InstanceID.
 // Le seul buffer côté CPU est la liste d'indices entiers des triangles.
-// Les copies de symétrie (étape 4) passeront par gl_InstanceID.
 // ============================================================
 
 uniform mat4 worldViewProjection;
@@ -13,16 +14,41 @@ uniform mat4 world;
 uniform float uMinU, uStepU;
 uniform float uMinV, uStepV;
 uniform float uStepsU, uStepsV;   // float, comme dans le shader couleur (même uniform)
-uniform float A, B, C, D, E, F, G, H, I, J, K, L, M;
+uniform float A, B, C, D, E, F, G, H, I, J, K, L, M, P, Q, S, T, U;
 uniform float t;
 uniform float eps;
-uniform vec3 uFirstPoint;   // point de départ des systèmes sphérique/cylindrique
+uniform float scaleNorm;
+uniform int deformationEnabled;
+
+// Blender
+uniform vec4 blendU;
+uniform vec3 blendO;
+
+// Vagues le long des normales
+uniform float normValX, normCoeffX;
+uniform float normValY, normCoeffY;
+uniform float normValZ, normCoeffZ;
+
+// Point de départ des systèmes sphérique/cylindrique
+uniform vec3 uFirstPoint;
+
+// Symétrie
+uniform float uSymX, uSymY, uSymZ;
+uniform float uSymAngle;
+uniform vec3 uSymOrder;
+uniform vec3 uSymCenter;
+uniform int uSymAdditive;   // 1 : copies par axe (ADD), 0 : produit cartésien (MUL)
 
 out vec3 vPosition;
 out vec3 vWorldPosition;
 out vec3 vNormal;
 out vec2 vUV;
 out vec2 vUVParams;
+
+// Équivalents des attributs de la version web, renseignés en tête de main() :
+// aIndex = (i, j) dans la grille, position = indice de la copie de symétrie.
+vec2 aIndex;
+vec3 position;
 
 #include "utils.glsl"
 
@@ -41,32 +67,180 @@ vec3 computePosition(float u, float v, float i, float j) {
 
 	//@POSITION_CODE@
 
+	// Blender
+	float xzLen = length(outPos.xz);
+	float O = atan(outPos.y, xzLen);
+
+	outPos = rotateAxis(vec3(1.0, 0.0, 0.0), blendU.x * u) * outPos;
+	outPos = rotateAxis(vec3(0.0, 1.0, 0.0), blendU.y * u) * outPos;
+	outPos = rotateAxis(vec3(0.0, 0.0, 1.0), blendU.z * u) * outPos;
+	outPos = rotateAxis(vec3(1.0, 0.0, 0.0), blendO.x * O) * outPos;
+	outPos = rotateAxis(vec3(0.0, 1.0, 0.0), blendO.y * O) * outPos;
+	outPos = rotateAxis(vec3(0.0, 0.0, 1.0), blendO.z * O) * outPos;
+
 	return outPos;
+}
+
+// ============================================================
+// SYMÉTRISATION : rotation des copies selon les axes
+// ============================================================
+vec3 applySymmetry(vec3 pos) {
+	float sx = position.x;
+	float sy = position.y;
+	float sz = position.z;
+
+	float angleX = (uSymX > 1.0) ? sx * (uSymAngle / uSymX) : 0.0;
+	float angleY = (uSymY > 1.0) ? sy * (uSymAngle / uSymY) : 0.0;
+	float angleZ = (uSymZ > 1.0) ? sz * (uSymAngle / uSymZ) : 0.0;
+
+	pos -= uSymCenter;
+
+	for (int step = 0; step < 3; step++) {
+		float axis = (step == 0) ? uSymOrder.x : (step == 1) ? uSymOrder.y : uSymOrder.z;
+		if (axis < 0.5) {
+			pos = rotateAxis(vec3(1.0, 0.0, 0.0), angleX) * pos;
+		} else if (axis < 1.5) {
+			pos = rotateAxis(vec3(0.0, 1.0, 0.0), angleY) * pos;
+		} else {
+			pos = rotateAxis(vec3(0.0, 0.0, 1.0), angleZ) * pos;
+		}
+	}
+
+	pos += uSymCenter;
+
+	return pos;
+}
+
+/// Indices (sx, sy, sz) de la copie, dans l'ordre de createIndexMesh.
+vec3 symmetryCopy(int c) {
+	int nx = int(uSymX), ny = int(uSymY), nz = int(uSymZ);
+	if (uSymAdditive == 1) {
+		// Copie originale, puis copies pures sur X, sur Y, sur Z.
+		if (c == 0) return vec3(0.0);
+		c -= 1;
+		if (c < nx - 1) return vec3(float(c + 1), 0.0, 0.0);
+		c -= nx - 1;
+		if (c < ny - 1) return vec3(0.0, float(c + 1), 0.0);
+		c -= ny - 1;
+		return vec3(0.0, 0.0, float(c + 1));
+	}
+	// Produit cartésien, z le plus rapide.
+	int sz = c % nz;
+	int sy = (c / nz) % ny;
+	int sx = c / (nz * ny);
+	return vec3(float(sx), float(sy), float(sz));
+}
+
+// ============================================================
+// DÉFORMATION PAR NORMALES (ondes de surface via sliders Norm/n)
+// ============================================================
+vec3 applyNormDeformation(vec3 pos, vec3 normal) {
+	float xN = normal.x;
+	float yN = normal.y;
+	float zN = normal.z;
+
+	vec3 displacement = vec3(0.0);
+
+	if (normValX != 0.0) {
+		float cosToAdd = cos(normValX * xN) * normCoeffX;
+		displacement += cosToAdd * normal;
+	}
+	if (normValY != 0.0) {
+		float cosToAdd = cos(normValY * yN) * normCoeffY;
+		displacement += cosToAdd * normal;
+	}
+	if (normValZ != 0.0) {
+		float cosToAdd = cos(normValZ * zN) * normCoeffZ;
+		displacement += cosToAdd * normal;
+	}
+
+	return pos + displacement;
+}
+
+// ============================================================
+// FONCTION DE DÉFORMATION (équation ou éditeur de déformation)
+// ============================================================
+float computeDeformation(float u, float v, vec3 pos, vec3 norm) {
+	float x = pos.x;
+	float y = pos.y;
+	float z = pos.z;
+	float xN = norm.x;
+	float yN = norm.y;
+	float zN = norm.z;
+
+	float N = xN * yN * zN;
+
+	gx = x; gy = y; gz = z;
+	gu = u; gv = v;
+	gxN = xN; gyN = yN; gzN = zN;
+
+	float R = length(pos);
+	float xzLen = length(pos.xz);
+	float O = atan(pos.y, xzLen);
+
+	float i = aIndex.x;
+	float j = aIndex.y;
+	// iP/jP : versions périodiques de i/j — coïncident au premier et au dernier
+	// sommet d'une rangée/colonne, utiles pour refermer la couture sur surface fermée.
+	float iP = mod(i, max(uStepsU, 1.0));
+	float jP = mod(j, max(uStepsV, 1.0));
+	float n = i * uStepsV + j;
+	float k = mod(i, 2.0) < 1.0 ? -1.0 : 1.0;
+	float d = mod(j, 2.0) < 1.0 ? -1.0 : 1.0;
+	float p = k < 0.0 ? -u : u;
+	float w = d < 0.0 ? -v : v;
+
+	//@DEFORMATION_CODE@
 }
 
 void main() {
 	int row = int(uStepsV) + 1;
 	float i = float(gl_VertexID / row);
 	float j = float(gl_VertexID % row);
+	aIndex = vec2(i, j);
+	position = symmetryCopy(gl_InstanceID);
 
 	float u = uMinU + i * uStepU;
 	float v = uMinV + j * uStepV;
 
+	// ETAPE 1 : position au point (u, v)
 	vec3 pos = computePosition(u, v, i, j);
 
-	// Normale par différences finies
-	vec3 posU = computePosition(u + eps, v, i, j);
-	vec3 posV = computePosition(u, v + eps, i, j);
-	vec3 normal = normalize(cross((posU - pos) / eps, (posV - pos) / eps));
+	// ETAPE 2 : symétrisation (rotation des copies)
+	pos = applySymmetry(pos);
+
+	// ETAPE 3 : normale par différences finies
+	vec3 posU = applySymmetry(computePosition(u + eps, v, i, j));
+	vec3 posV = applySymmetry(computePosition(u, v + eps, i, j));
+
+	vec3 tangentU = (posU - pos) / eps;
+	vec3 tangentV = (posV - pos) / eps;
+
+	vec3 normal = normalize(cross(tangentU, tangentV));
 
 	if (any(isnan(normal)) || any(isinf(normal))) {
 		float posLen = length(pos);
 		normal = posLen > 0.001 ? pos / posLen : vec3(0.0, 1.0, 0.0);
 	}
 
-	gl_Position = worldViewProjection * vec4(pos, 1.0);
-	vWorldPosition = (world * vec4(pos, 1.0)).xyz;
-	vPosition = pos;
+	// ETAPE 3a : rotation utilisateur de la normale de déformation
+	vec3 deformNormal = normal;
+	//@NORMAL_ROTATION@
+
+	// ETAPE 3b : vagues le long des normales
+	pos = applyNormDeformation(pos, deformNormal);
+
+	// ETAPE 4 : déformation le long de la normale (si activée)
+	vec3 finalPosition = pos;
+	if (deformationEnabled == 1) {
+		float deform = computeDeformation(u, v, pos, deformNormal) * scaleNorm;
+		finalPosition = pos + deformNormal * deform;
+	}
+
+	// ETAPE 5 : sorties
+	gl_Position = worldViewProjection * vec4(finalPosition, 1.0);
+	vWorldPosition = (world * vec4(finalPosition, 1.0)).xyz;
+	vPosition = finalPosition;
 	vNormal = normalize((world * vec4(normal, 0.0)).xyz);
 	vUV = vec2(i / uStepsU, j / uStepsV);
 	vUVParams = vec2(u, v);

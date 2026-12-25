@@ -42,6 +42,36 @@ struct SurfaceParams {
 	/// Coefficients du domaine uv pour les shaders de couleur (glo.uvCoeff / uvParamsCoeff).
 	glm::vec2 uvCoeff{1.0f};
 	glm::vec2 uvParamsCoeff{1.0f};
+
+	// ---- Symétrisation (glo.params.symmetrize*, glo.symmetrizeOrder, glo.addSymmetry) ----
+	int symmetrizeX = 1;   ///< Nombre de copies par axe (le web stocke 0 pour « une seule »)
+	int symmetrizeY = 1;
+	int symmetrizeZ = 1;
+	float symmetrizeAngle = glm::pi<float>();
+	std::string symmetrizeOrder = "xyz";   ///< Ordre des rotations des copies
+	bool addSymmetry = true;               ///< true : copies par axe (ADD) ; false : produit (MUL)
+	int checkerboard = 0;                  ///< Triangles par groupe du damier (0 : désactivé)
+	int checkerboardNbSteps = 2;
+
+	// ---- Blender (glo.params.blender) ----
+	glm::vec3 blenderU{0.0f};
+	glm::vec3 blenderO{0.0f};
+
+	// ---- Vagues le long des normales (glo.params.functionIt.norm) ----
+	glm::vec3 normVal{0.0f};      ///< x, y, z
+	glm::vec3 normCoeff{0.3f};    ///< nx, ny, nz
+
+	// ---- Déformation le long de la normale ----
+	std::string textInputSymR;          ///< Équation de déformation (champ « Equation »)
+	std::string textInputNormalAlpha;   ///< Rotation Z de la normale de déformation
+	std::string textInputNormalBeta;    ///< Rotation Y de la normale de déformation
+	float scaleNorm = 1.0f;             ///< glo.scaleNorm
+
+	// ---- Transformations du maillage (glo.params.meshTransformations, glo.centerSymmetry) ----
+	glm::vec3 scaling{1.0f};
+	glm::vec3 rotation{0.0f};   ///< Angles d'Euler (radians), appliqués comme Babylon : Z, X, puis Y
+	glm::vec3 position{0.0f};
+	glm::vec3 centerSymmetry{0.0f};
 };
 
 /**

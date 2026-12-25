@@ -8,6 +8,7 @@
 //   - data/normal_shaders.json      : les shaders de déformation `normalShaders`
 //   - shaders/fragment_utils.glsl   : prototypes de l'équation + getFragmentUtilsGLSL
 //   - shaders/fragment_footer.glsl  : fragmentShaderFooter (inversion, teinte, contraste, éclairage)
+//   - data/normal_editor.json       : en-tête et pied de l'éditeur de déformation
 //
 // Usage : node tools/extract_web_data.mjs   (depuis surface-cpp/)
 
@@ -115,7 +116,7 @@ const fragCtx = {
 };
 vm.runInNewContext(read('js/shaders-frags.js') + `
 this.__out = {
-	fragmentShaders, normalShaders, fragmentShaderFooter,
+	fragmentShaders, normalShaders, fragmentShaderFooter, normalShaderHeader, normalShaderFooter,
 	prototypes: getEquationPrototypesGLSL(), utils: getFragmentUtilsGLSL(),
 	split: splitShaderUserFunctions,
 };`, fragCtx);
@@ -134,6 +135,8 @@ write('data/normal_shaders.json', JSON.stringify(
 const generated = '// Généré par tools/extract_web_data.mjs depuis js/shaders-frags.js — ne pas éditer à la main.\n';
 write('shaders/fragment_utils.glsl', generated + frag.prototypes + frag.utils);
 write('shaders/fragment_footer.glsl', generated + frag.fragmentShaderFooter);
+// En-tête et pied affichés autour du code dans l'éditeur de déformation (comme Monaco).
+write('data/normal_editor.json', JSON.stringify({ header: frag.normalShaderHeader, footer: frag.normalShaderFooter }, null, '\t') + '\n');
 console.log(`${frag.fragmentShaders.length} shaders de couleur, ${frag.normalShaders.length} shaders de déformation`);
 
 console.log(`${regs.length} règles, ${formsCtx.__forms.length} formes, ${cases.length} cas de test`);

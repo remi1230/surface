@@ -67,10 +67,39 @@ int main() {
 			}
 		}
 	}
-	std::printf("%zu formes, %d échec(s) ; %zu shaders couleur, %d échec(s)\n",
-		forms.size(), formFailures, shaders.size(), shaderFailures);
+	// Shaders de déformation (code de l'éditeur) et équation de déformation.
+	int deformFailures = 0;
+	{
+		SurfaceMesh mesh;
+		SurfaceParams params;
+		mesh.init(params, mesh.editorSourceFor(shaders.at(0).entry));
+		for (const auto& d : loadShaderEntries(SURFACE_DATA_DIR "/normal_shaders.json")) {
+			if (!mesh.setDeformationCode(params, d.entry, 30)) {
+				++deformFailures;
+				std::printf("ÉCHEC déformation « %s »\n", d.name.c_str());
+				for (const auto& e : mesh.deformationErrors()) std::printf("    ligne %d : %s\n", e.line, e.message.c_str());
+				if (!mesh.error().empty()) std::printf("    %s\n", mesh.error().c_str());
+			}
+		}
+		// Une erreur à la 3e ligne du code doit être signalée à la ligne 30 + 2 de l'éditeur.
+		mesh.setDeformationCode(params, "\n\tresult = 0.0;\n\tresult += inconnu;\n", 30);
+		const auto& errs = mesh.deformationErrors();
+		if (errs.empty() || errs.front().line != 32) {
+			++deformFailures;
+			std::printf("ÉCHEC numérotation déformation : attendu 32, obtenu %d\n", errs.empty() ? -1 : errs.front().line);
+		}
+		// Retour à l'équation, avec rotation de la normale et symétrie.
+		mesh.setDeformationCode(params, std::nullopt, 1);
+		params.textInputSymR = "m()";
+		params.textInputNormalAlpha = "cu";
+		params.textInputNormalBeta = "sv";
+		if (!mesh.rebuild(params)) { ++deformFailures; std::printf("ÉCHEC équation de déformation : %s\n", mesh.error().c_str()); }
+	}
+
+	std::printf("%zu formes, %d échec(s) ; %zu shaders couleur, %d échec(s) ; déformation : %d échec(s)\n",
+		forms.size(), formFailures, shaders.size(), shaderFailures, deformFailures);
 
 	glfwDestroyWindow(window);
 	glfwTerminate();
-	return formFailures + shaderFailures == 0 ? 0 : 1;
+	return formFailures + shaderFailures + deformFailures == 0 ? 0 : 1;
 }

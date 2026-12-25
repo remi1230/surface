@@ -1,0 +1,4 @@
+{
+	"header": "float computeDeformation(float u, float v, vec3 pos, vec3 norm) {\n\tfloat x = pos.x;\n\tfloat y = pos.y;\n\tfloat z = pos.z;\n\tfloat xN = norm.x;\n\tfloat yN = norm.y;\n\tfloat zN = norm.z;\n\n\tgx = x; gy = y; gz = z;\n\tgu = u; gv = v;\n\n\tfloat R = length(pos);\n\tfloat xzLen = length(pos.xz);\n\tfloat O = atan(pos.y, xzLen);\n\n\tfloat i = aIndex.x;\n\tfloat j = aIndex.y;\n\tfloat n = i * uStepsV + j;\n\tfloat k = mod(i, 2.0) < 1.0 ? -1.0 : 1.0;\n\tfloat d = mod(j, 2.0) < 1.0 ? -1.0 : 1.0;\n\tfloat p = k < 0.0 ? -u : u;\n\tfloat w = d < 0.0 ? -v : v;\n\n\tfloat result = 0.0;\n",
+	"footer": "\n\treturn result;\n}"
+}

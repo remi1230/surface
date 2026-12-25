@@ -84,6 +84,67 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		}
 	}
 
+	// ---------------- Transformations ----------------
+	if (ImGui::CollapsingHeader("Transformations")) {
+		const float pi = glm::pi<float>();
+		ImGui::DragFloat3("Échelle", &params.scaling.x, 0.01f, 0.0f, 24.0f);
+		ImGui::SliderFloat3("Rotation", &params.rotation.x, -2.0f * pi, 2.0f * pi);
+		ImGui::DragFloat3("Position##mesh", &params.position.x, 0.01f, -24.0f, 24.0f);
+		ImGui::DragFloat3("Centre de symétrie", &params.centerSymmetry.x, 0.05f, -24.0f, 24.0f);
+		if (ImGui::Button("Réinitialiser##transformations")) {
+			params.scaling = glm::vec3(1.0f);
+			params.rotation = params.position = params.centerSymmetry = glm::vec3(0.0f);
+		}
+	}
+
+	// ---------------- Symétrisation ----------------
+	if (ImGui::CollapsingHeader("Symétrisation")) {
+		ImGui::SliderInt("Copies X", &params.symmetrizeX, 1, 48);
+		ImGui::SliderInt("Copies Y", &params.symmetrizeY, 1, 48);
+		ImGui::SliderInt("Copies Z", &params.symmetrizeZ, 1, 48);
+		ImGui::SliderFloat("Angle", &params.symmetrizeAngle, glm::pi<float>() / 16.0f, 4.0f * glm::pi<float>());
+		static const char* kOrders[] = {"xyz", "xzy", "yxz", "yzx", "zxy", "zyx"};
+		if (ImGui::BeginCombo("Ordre", params.symmetrizeOrder.c_str())) {
+			for (const char* order : kOrders)
+				if (ImGui::Selectable(order, params.symmetrizeOrder == order)) params.symmetrizeOrder = order;
+			ImGui::EndCombo();
+		}
+		int mode = params.addSymmetry ? 0 : 1;
+		if (ImGui::RadioButton("ADD", &mode, 0)) params.addSymmetry = true;
+		ImGui::SameLine();
+		if (ImGui::RadioButton("MUL", &mode, 1)) params.addSymmetry = false;
+		ImGui::SliderInt("Damier", &params.checkerboard, 0, 24);
+		ImGui::SliderInt("Pas du damier", &params.checkerboardNbSteps, 1, 8);
+	}
+
+	// ---------------- Blender ----------------
+	if (ImGui::CollapsingHeader("Blender")) {
+		ImGui::DragFloat3("U##blender", &params.blenderU.x, 0.01f, -12.0f, 12.0f);
+		ImGui::DragFloat3("O##blender", &params.blenderO.x, 0.01f, -12.0f, 12.0f);
+	}
+
+	// ---------------- Déformation ----------------
+	if (ImGui::CollapsingHeader("Déformation")) {
+		ImGui::TextDisabled("Vagues le long des normales (Norm, n)");
+		ImGui::DragFloat3("Norm", &params.normVal.x, 0.1f, -40.0f, 40.0f);
+		ImGui::DragFloat3("n", &params.normCoeff.x, 0.01f, -2.0f, 2.0f);
+		ImGui::Spacing();
+		if (ImGui::InputText("Équation##deform", &params.textInputSymR)) {
+			actions.rebuildShader = true;
+			actions.clearDeformCode = true;
+		}
+		ImGui::SliderFloat("Échelle##deform", &params.scaleNorm, -24.0f, 24.0f);
+		actions.rebuildShader |= ImGui::InputText("Alpha normale", &params.textInputNormalAlpha);
+		actions.rebuildShader |= ImGui::InputText("Beta normale", &params.textInputNormalBeta);
+		if (ImGui::Button("Éditer la déformation...")) actions.openDeformEditor = true;
+		if (info.deformCodeActive) {
+			ImGui::SameLine();
+			ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.6f, 1.0f), "code de l'éditeur actif");
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Retirer")) actions.clearDeformCode = true;
+		}
+	}
+
 	// ---------------- Domaine et résolution ----------------
 	if (ImGui::CollapsingHeader("Domaine", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::SliderFloat("u", &params.u, 0.01f, 4.0f * glm::pi<float>());
@@ -140,7 +201,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	// ---------------- Lumière ----------------
 	if (ImGui::CollapsingHeader("Lumière")) {
 		ImGui::Checkbox("Lampe", &shading.islight);
-		ImGui::DragFloat3("Position", &shading.lampPosition.x, 0.1f);
+		ImGui::DragFloat3("Position##lamp", &shading.lampPosition.x, 0.1f);
 		ImGui::DragFloat("Intensité", &shading.lampIntensity, 0.5f, 0.0f, 1000.0f);
 		ImGui::DragFloat("Rayon", &shading.lampRadius, 0.5f, 0.0f, 1000.0f);
 		ImGui::DragFloat("Spéculaire", &shading.lampSpecularIntensity, 0.05f, 0.0f, 50.0f);

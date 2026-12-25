@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,13 @@ public:
 	/// Remplace le shader couleur par le texte de l'éditeur, puis recompile.
 	bool setFragmentSource(const SurfaceParams& params, const std::string& editorText);
 
+	/// Active le code de l'éditeur de déformation (`code` commence à la ligne `line`
+	/// de l'éditeur), ou le retire avec std::nullopt pour revenir à l'équation.
+	bool setDeformationCode(const SurfaceParams& params, std::optional<std::string> code, int line);
+	bool hasDeformationCode() const { return deformCode_.has_value(); }
+	/// Erreurs du code de déformation, numérotées comme les lignes de son éditeur.
+	const std::vector<ShaderError>& deformationErrors() const { return deformErrors_; }
+
 	/// Texte d'éditeur correspondant à une entrée stockée.
 	std::string editorSourceFor(const std::string& entry);
 
@@ -52,7 +60,7 @@ public:
 
 private:
 	bool loadTemplates();
-	void ensureIndexBuffer(int stepsU, int stepsV);
+	void ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, int checkerboardNbSteps);
 
 	ShaderProgram program_;
 	std::string vertexTemplate_;
@@ -61,11 +69,16 @@ private:
 	EditorParts parts_;
 	std::string error_;
 	std::vector<ShaderError> fragmentErrors_;
+	std::optional<std::string> deformCode_;
+	int deformLine_ = 1;
+	std::vector<ShaderError> deformErrors_;
 	std::string positionCode_;
 
 	GLuint vao_ = 0;
 	GLuint ebo_ = 0;
 	int indexedStepsU_ = -1;
 	int indexedStepsV_ = -1;
+	int indexedCheckerboard_ = -1;
+	int indexedCheckerboardSteps_ = -1;
 	GLsizei indexCount_ = 0;
 };

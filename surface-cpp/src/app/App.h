@@ -1,13 +1,20 @@
 #pragma once
 
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
+#include <nlohmann/json.hpp>
+
 #include "core/Forms.h"
+#include "core/History.h"
 #include "core/Params.h"
+#include "core/Scene.h"
 #include "core/ShaderLibrary.h"
 #include "render/OrbitCamera.h"
 #include "render/SurfaceMesh.h"
+#include "render/VideoRecorder.h"
 #include "ui/ShaderEditor.h"
 
 struct GLFWwindow;
@@ -22,6 +29,7 @@ public:
 	void run();
 
 private:
+	// ---- App.cpp : boucle, caméra, formes, éditeurs ----
 	void handleCameraInput(float dt);
 	void onScroll(double yoffset);
 	void selectForm(int index);
@@ -30,6 +38,38 @@ private:
 	void loadDeformShader(int index);
 	void applyDeformEditor();
 	void handleDeformEditorActions(const ShaderEditorActions& actions);
+	/// Ligne de l'éditeur de déformation où commence le code (après « float result = 0.0; »).
+	int deformCodeLine() const;
+	void renderScene(const glm::mat4& projection);
+
+	// ---- AppDocument.cpp : scènes, fichiers, historique, menu ----
+	enum class RestoreMode { Import, History };
+	SceneMeta currentMeta(bool withCamera) const;
+	nlohmann::json snapshot(bool withCamera) const;
+	void restoreScene(const nlohmann::json& scene, RestoreMode mode);
+	void importSceneFile(const std::string& path);
+	void exportSceneFile();
+	void exportMeshFile(bool stl);
+	std::string suggestedName() const;
+	void pollHistory(double now);
+	void undo();
+	void redo();
+	void handleShortcuts();
+	void drawMenuBar();
+	void drawHistoryBar();
+	void notify(const std::string& message, bool error = false);
+	void drawNotification(double now);
+
+	// ---- AppVideo.cpp : rotation automatique et prises vidéo ----
+	/// Avance le temps et la rotation automatique de `dt` secondes.
+	void stepSimulation(float dt);
+	void startRecording();
+	void requestStopRecording();
+	void finishRecording();
+	/// Rend l'image de la prise et l'envoie à ffmpeg (ou termine la boucle parfaite).
+	void recordFrame();
+	float cropSize(int fbw, int fbh) const;
+	void drawVideoOverlay(int fbw, int fbh);
 
 	GLFWwindow* window_ = nullptr;
 	bool imguiReady_ = false;
@@ -49,10 +89,32 @@ private:
 	int deformShaderIndex_ = 0;
 	std::string deformHeader_;   ///< normalShaderHeader, affiché autour du code
 	std::string deformFooter_;
+
 	ViewState view_;
 	OrbitCamera camera_;
 	// Pointeur : les ressources GL doivent être libérées avant la destruction du contexte.
 	std::unique_ptr<SurfaceMesh> surface_;
+
+	// Scène et historique
+	SceneMeta sceneMeta_;          ///< Dernière scène importée (clés inconnues conservées)
+	History history_;
+	std::string polledSnapshot_;   ///< Dernier instantané observé (texte JSON)
+	double snapshotChangedAt_ = -1.0;
+	double lastPoll_ = 0.0;
+
+	// Vidéo
+	VideoSettings video_;
+	std::unique_ptr<VideoRecorder> recorder_;
+	bool stopRequested_ = false;
+	int framesPerTurn_ = 0;        ///< Boucle parfaite : images par tour
+	float rotStep_ = 0.0f;         ///< Boucle parfaite : rotation par image
+	float videoFov_ = 0.8f;
+	float videoAspect_ = 1.0f;
+
+	// Notification en bas de l'écran
+	std::string notification_;
+	bool notificationError_ = false;
+	double notificationUntil_ = 0.0;
 
 	double lastMouseX_ = 0.0;
 	double lastMouseY_ = 0.0;

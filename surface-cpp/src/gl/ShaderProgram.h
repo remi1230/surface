@@ -2,6 +2,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <epoxy/gl.h>
 #include <glm/glm.hpp>
@@ -18,7 +19,10 @@ public:
 	ShaderProgram& operator=(const ShaderProgram&) = delete;
 
 	/// Compile et lie ; en cas d'échec, `lastError()` contient le journal du pilote.
-	bool build(const std::string& vertexSrc, const std::string& fragmentSrc);
+	/// `feedbackVaryings` : sorties du vertex shader à capturer par transform feedback
+	/// (un buffer par sortie), à déclarer avant l'édition des liens.
+	bool build(const std::string& vertexSrc, const std::string& fragmentSrc,
+		const std::vector<const char*>& feedbackVaryings = {});
 
 	enum class Stage { None, Vertex, Fragment, Link };
 

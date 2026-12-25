@@ -1,5 +1,7 @@
 #include "ui/SurfacePanel.h"
 
+#include <algorithm>
+
 #include <imgui.h>
 #include <imgui_stdlib.h>
 
@@ -24,7 +26,8 @@ EquationLabels equationLabels(CoordsType type) {
 
 } // namespace
 
-PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, ViewState& view, const PanelInfo& info) {
+PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, ViewState& view,
+	VideoSettings& video, const PanelInfo& info) {
 	PanelActions actions;
 
 	ImGui::Begin("Surface");
@@ -216,9 +219,48 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::SameLine();
 		ImGui::Text("t = %.2f", view.t);
 		ImGui::SliderFloat("Vitesse", &view.timeSpeed, 0.0f, 5.0f);
+		static const char* kRotations[] = {"Aucune", "Alpha", "Beta", "Alpha + Beta"};
+		int rotation = int(view.rotateType);
+		if (ImGui::Combo("Rotation auto", &rotation, kRotations, IM_ARRAYSIZE(kRotations))) view.rotateType = AutoRotate(rotation);
+		ImGui::SliderFloat("Vitesse de rotation", &view.rotateSpeed, -0.05f, 0.05f, "%.4f");
 		ImGui::Checkbox("Fil de fer", &view.wireframe);
 		ImGui::ColorEdit3("Fond", &view.background.x);
 		if (ImGui::Button("Recadrer la caméra")) actions.resetCamera = true;
+	}
+
+	// ---------------- Vidéo ----------------
+	if (ImGui::CollapsingHeader("Vidéo")) {
+		ImGui::BeginDisabled(info.recording);
+		int format = video.webm ? 1 : 0;
+		if (ImGui::RadioButton("MP4 (H.264)", &format, 0)) video.webm = false;
+		ImGui::SameLine();
+		if (ImGui::RadioButton("WebM (VP9)", &format, 1)) video.webm = true;
+		int framing = video.fullFrame ? 1 : 0;
+		if (ImGui::RadioButton("Carré centré", &framing, 0)) video.fullFrame = false;
+		ImGui::SameLine();
+		if (ImGui::RadioButton("Plein cadre", &framing, 1)) video.fullFrame = true;
+		if (video.fullFrame) {
+			ImGui::SliderInt("Résolution x", &video.fullScale, 1, 2);
+		} else {
+			ImGui::SliderFloat("Taille du cadre", &video.boxRange, 0.1f, 2.375f);
+			ImGui::InputInt("Côté (px)", &video.squareSize, 120, 360);
+			video.squareSize = std::clamp(video.squareSize, 240, 4320);
+			ImGui::Checkbox("Montrer le cadre", &video.showBox);
+		}
+		ImGui::Checkbox("Boucle parfaite (tour entier)", &video.loop);
+		ImGui::EndDisabled();
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("La prise tourne la caméra et s'arrête exactement au bout d'un tour : la vidéo boucle sans à-coup.");
+
+		if (!info.recording) {
+			if (ImGui::Button("Enregistrer")) actions.toggleRecording = true;
+		} else if (info.stopPending) {
+			ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f), "Arrêt à la fin du tour... (%d images)", info.recordedFrames);
+		} else {
+			if (ImGui::Button("Arrêter")) actions.toggleRecording = true;
+			ImGui::SameLine();
+			ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "REC %d images", info.recordedFrames);
+		}
 	}
 
 	ImGui::Separator();

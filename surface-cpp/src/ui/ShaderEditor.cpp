@@ -65,11 +65,13 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x - 840.0f - rightOffset_, viewport->WorkPos.y + 40.0f + rightOffset_ * 0.5f), ImGuiCond_FirstUseEver);
 	ImGui::SetNextWindowSize(ImVec2(820, 760), ImGuiCond_FirstUseEver);
+	focused_ = false;
 	if (!ImGui::Begin(title_.c_str(), open)) {
 		ImGui::End();
 		return actions;
 	}
 	keepTitleBarVisible();
+	focused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
 	// ---------------- Barre d'outils ----------------
 	ImGui::SetNextItemWidth(280.0f);

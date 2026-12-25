@@ -1,5 +1,6 @@
 #include "render/OrbitCamera.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <glm/gtc/constants.hpp>
@@ -11,7 +12,7 @@
 #include "core/Forms.h"
 
 namespace {
-constexpr float kBetaEpsilon = 1e-3f;   // évite la singularité de lookAt aux pôles
+constexpr float kMinSinBeta = 1e-4f;    // Babylon : sinb = 0.0001 quand il s'annule
 constexpr float kOffsetEpsilon = 1e-6f;
 constexpr float kCamPose = 60.0f;       // glo.camPose
 
@@ -97,7 +98,8 @@ void OrbitCamera::update(float dt) {
 		target += (right * inertialPan_.x + up * inertialPan_.y) * frames;
 	}
 
-	beta = glm::clamp(beta, kBetaEpsilon, glm::pi<float>() - kBetaEpsilon);
+	// bab.js : upperBetaLimit = PI, pas de limite basse (la caméra peut passer « par-dessous »).
+	beta = std::min(beta, glm::pi<float>());
 	if (radius < minZ) radius = minZ;
 
 	float decay = std::pow(inertia, frames);
@@ -115,14 +117,21 @@ void OrbitCamera::update(float dt) {
 
 glm::vec3 OrbitCamera::position() const {
 	float sb = std::sin(beta);
+	if (std::fabs(sb) < kMinSinBeta) sb = sb < 0.0f ? -kMinSinBeta : kMinSinBeta;
 	glm::vec3 local = radius * glm::vec3(std::cos(alpha) * sb, std::cos(beta), std::sin(alpha) * sb);
 	return target + yToUp(upVector) * local;
 }
 
 glm::mat4 OrbitCamera::view() const {
-	return glm::lookAtLH(position(), target, upVector);
+	// allowUpsideDown de Babylon : passé sous le pôle, le vecteur haut s'inverse.
+	const glm::vec3 up = std::sin(beta) < 0.0f ? -upVector : upVector;
+	return glm::lookAtLH(position(), target, up);
 }
 
 glm::mat4 OrbitCamera::projection(float aspect) const {
-	return glm::perspectiveLH_NO(fov, aspect, minZ, maxZ);
+	return projection(aspect, fov);
+}
+
+glm::mat4 OrbitCamera::projection(float aspect, float fovY) const {
+	return glm::perspectiveLH_NO(fovY, aspect, minZ, maxZ);
 }

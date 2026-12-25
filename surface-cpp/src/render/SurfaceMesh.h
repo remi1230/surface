@@ -7,6 +7,7 @@
 #include <epoxy/gl.h>
 
 #include "core/FragmentGLSL.h"
+#include "core/MeshExport.h"
 #include "core/Params.h"
 #include "gl/ShaderProgram.h"
 
@@ -40,6 +41,7 @@ public:
 	/// de l'éditeur), ou le retire avec std::nullopt pour revenir à l'équation.
 	bool setDeformationCode(const SurfaceParams& params, std::optional<std::string> code, int line);
 	bool hasDeformationCode() const { return deformCode_.has_value(); }
+	const std::optional<std::string>& deformationCode() const { return deformCode_; }
 	/// Erreurs du code de déformation, numérotées comme les lignes de son éditeur.
 	const std::vector<ShaderError>& deformationErrors() const { return deformErrors_; }
 
@@ -47,7 +49,18 @@ public:
 	std::string editorSourceFor(const std::string& entry);
 
 	void draw(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
-		const OrbitCamera& camera, float aspect);
+		const OrbitCamera& camera, const glm::mat4& projection);
+
+	/**
+	 * Relit sur le GPU le maillage affiché (copies de symétrie, déformations comprises)
+	 * par transform feedback, en coordonnées monde, pour l'export OBJ/STL.
+	 * Renvoie false et remplit `error` en cas d'échec (maillage trop grand...).
+	 */
+	bool captureGeometry(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
+		const OrbitCamera& camera, ExportGeometry& out, std::string& error);
+
+	/// Matrice monde du maillage : échelle, rotation (Z, X puis Y, comme Babylon), translation.
+	static glm::mat4 worldMatrix(const SurfaceParams& params);
 
 	/// Erreur côté équation (vertex) ou générale ; vide si tout compile.
 	const std::string& error() const { return error_; }
@@ -60,6 +73,9 @@ public:
 
 private:
 	bool loadTemplates();
+	/// Envoie tous les uniforms ; renvoie le nombre de copies de symétrie à dessiner.
+	int applyUniforms(ShaderProgram& prog, const SurfaceParams& params, const ShadingParams& shading,
+		const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection);
 	void ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, int checkerboardNbSteps);
 
 	ShaderProgram program_;
@@ -73,6 +89,8 @@ private:
 	int deformLine_ = 1;
 	std::vector<ShaderError> deformErrors_;
 	std::string positionCode_;
+	std::string vertexSource_;   ///< Dernier vertex shader compilé (réutilisé pour l'export)
+	std::vector<uint32_t> indices_;   ///< Copie CPU des indices (pour l'export)
 
 	GLuint vao_ = 0;
 	GLuint ebo_ = 0;

@@ -95,8 +95,25 @@ struct ShadingParams {
 	float colorRotation = 0.0f;   ///< degrés
 };
 
+/** Rotation automatique de la caméra (glo.rotateType, js/glo.js). */
+enum class AutoRotate { None, Alpha, Beta, Teta };
+
+/** Réglages des prises vidéo (panneau Vidéo de la version web). */
+struct VideoSettings {
+	bool webm = false;          ///< MP4 (H.264) sinon WebM (VP9)
+	bool fullFrame = false;     ///< Toute la vue, sinon le carré centré
+	float boxRange = 1.414f;    ///< glo.videoBoxRange : taille du carré centré
+	int squareSize = 1080;      ///< Côté de la vidéo carrée, en pixels
+	int fullScale = 1;          ///< Facteur de résolution en plein cadre (1 ou 2)
+	int fps = 60;               ///< VIDEO_FPS
+	bool loop = false;          ///< Boucle parfaite : la prise s'arrête sur un tour entier
+	bool showBox = false;       ///< Montrer le cadre de la prise à l'écran
+};
+
 /** État d'affichage non sérialisé (temps, fil de fer, couleurs). */
 struct ViewState {
+	AutoRotate rotateType = AutoRotate::None;
+	float rotateSpeed = 0.004f;   ///< Radians par 1/60 s (glo.rotateSpeed)
 	float t = 0.0f;
 	float timeSpeed = 1.0f;
 	bool playing = false;

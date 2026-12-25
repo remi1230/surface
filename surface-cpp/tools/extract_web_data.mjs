@@ -9,6 +9,7 @@
 //   - shaders/fragment_utils.glsl   : prototypes de l'équation + getFragmentUtilsGLSL
 //   - shaders/fragment_footer.glsl  : fragmentShaderFooter (inversion, teinte, contraste, éclairage)
 //   - data/normal_editor.json       : en-tête et pied de l'éditeur de déformation
+//   - data/examples/                : les scènes d'exemple (json/import-exemples)
 //
 // Usage : node tools/extract_web_data.mjs   (depuis surface-cpp/)
 
@@ -138,5 +139,12 @@ write('shaders/fragment_footer.glsl', generated + frag.fragmentShaderFooter);
 // En-tête et pied affichés autour du code dans l'éditeur de déformation (comme Monaco).
 write('data/normal_editor.json', JSON.stringify({ header: frag.normalShaderHeader, footer: frag.normalShaderFooter }, null, '\t') + '\n');
 console.log(`${frag.fragmentShaders.length} shaders de couleur, ${frag.normalShaders.length} shaders de déformation`);
+
+// ---------------------------------------------------------------- scènes d'exemple
+const examples = JSON.parse(fs.readFileSync(path.join(examplesDir, 'manifest.json'), 'utf8'));
+for (const file of examples) {
+	write(`data/examples/${file}`, fs.readFileSync(path.join(examplesDir, file), 'utf8'));
+}
+write('data/examples/manifest.json', JSON.stringify(examples) + '\n');
 
 console.log(`${regs.length} règles, ${formsCtx.__forms.length} formes, ${cases.length} cas de test`);

@@ -31,6 +31,8 @@ public:
 	glm::vec3 position() const;
 	glm::mat4 view() const;
 	glm::mat4 projection(float aspect) const;
+	/// Projection avec un champ vertical donné (cadrage des prises vidéo).
+	glm::mat4 projection(float aspect, float fovY) const;
 
 	float alpha = 0.0f;
 	float beta = 0.0f;

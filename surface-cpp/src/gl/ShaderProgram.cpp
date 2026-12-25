@@ -34,7 +34,8 @@ ShaderProgram::~ShaderProgram() {
 	if (program_) glDeleteProgram(program_);
 }
 
-bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragmentSrc) {
+bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragmentSrc,
+	const std::vector<const char*>& feedbackVaryings) {
 	std::string log;
 	auto fail = [&](Stage stage, const char* prefix, const std::string& info) {
 		failedStage_ = stage;
@@ -51,6 +52,8 @@ bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragm
 	GLuint prog = glCreateProgram();
 	glAttachShader(prog, vs);
 	glAttachShader(prog, fs);
+	if (!feedbackVaryings.empty())
+		glTransformFeedbackVaryings(prog, GLsizei(feedbackVaryings.size()), feedbackVaryings.data(), GL_SEPARATE_ATTRIBS);
 	glLinkProgram(prog);
 	glDeleteShader(vs);
 	glDeleteShader(fs);

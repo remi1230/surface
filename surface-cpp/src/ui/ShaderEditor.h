@@ -40,6 +40,8 @@ public:
 	void setErrors(const std::vector<ShaderError>& errors);
 
 	ShaderEditorActions draw(const ShaderLibrary& library, int current, bool* open);
+	/// La fenêtre (ou l'éditeur) a le focus clavier : les raccourcis globaux s'effacent.
+	bool focused() const { return focused_; }
 
 private:
 	std::string title_;
@@ -48,4 +50,5 @@ private:
 	std::unique_ptr<TextEditor> reference_;
 	std::vector<ShaderError> errors_;
 	size_t savedUndoIndex_ = 0;
+	bool focused_ = false;
 };

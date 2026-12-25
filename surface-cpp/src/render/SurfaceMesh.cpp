@@ -118,7 +118,7 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	error_.clear();
 	fragmentErrors_.clear();
 	deformErrors_.clear();
-	if (ok) return true;
+	if (ok) { vertexSource_ = vertexSrc; return true; }
 
 	if (program_.failedStage() == ShaderProgram::Stage::Fragment) {
 		fragmentErrors_ = parseShaderLog(program_.failedLog());
@@ -163,6 +163,7 @@ void SurfaceMesh::ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, in
 		indices.swap(kept);
 	}
 
+	indices_ = indices;
 	glBindVertexArray(vao_);
 	glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo_);
 	glBufferData(GL_ELEMENT_ARRAY_BUFFER, GLsizeiptr(indices.size() * sizeof(uint32_t)), indices.data(), GL_STATIC_DRAW);
@@ -175,95 +176,169 @@ void SurfaceMesh::ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, in
 	indexedCheckerboardSteps_ = checkerboardNbSteps;
 }
 
-void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
-	const OrbitCamera& camera, float aspect) {
-	if (!program_.valid()) return;
-	ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
-
+glm::mat4 SurfaceMesh::worldMatrix(const SurfaceParams& params) {
 	// Matrice monde du maillage comme Babylon : échelle, rotation (Z, X puis Y), translation.
-	const glm::mat4 world = glm::translate(glm::mat4(1.0f), params.position)
+	return glm::translate(glm::mat4(1.0f), params.position)
 		* glm::eulerAngleYXZ(params.rotation.y, params.rotation.x, params.rotation.z)
 		* glm::scale(glm::mat4(1.0f), params.scaling);
-	const glm::mat4 wvp = camera.projection(aspect) * camera.view() * world;
+}
 
-	program_.use();
-	program_.set("worldViewProjection", wvp);
-	program_.set("world", world);
-	program_.set("cameraPosition", camera.position());
+int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params, const ShadingParams& shading,
+	const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection) {
+	const glm::mat4 world = worldMatrix(params);
+	const glm::mat4 wvp = projection * camera.view() * world;
 
-	program_.set("uMinU", -params.u);
-	program_.set("uMaxU", params.u);
-	program_.set("uMinV", -params.v);
-	program_.set("uMaxV", params.v);
-	program_.set("uStepU", 2.0f * params.u / float(params.stepsU));
-	program_.set("uStepV", 2.0f * params.v / float(params.stepsV));
-	program_.set("uStepsU", float(params.stepsU));
-	program_.set("uStepsV", float(params.stepsV));
-	for (int k = 0; k < 13; ++k) program_.set(kVarNames[k], params.vars[k]);
-	program_.set("t", view.t);
-	program_.set("eps", view.eps);
-	program_.set("uFirstPoint", view.firstPoint);
-	program_.set("scaleNorm", params.scaleNorm);
+	prog.use();
+	prog.set("worldViewProjection", wvp);
+	prog.set("world", world);
+	prog.set("cameraPosition", camera.position());
+
+	prog.set("uMinU", -params.u);
+	prog.set("uMaxU", params.u);
+	prog.set("uMinV", -params.v);
+	prog.set("uMaxV", params.v);
+	prog.set("uStepU", 2.0f * params.u / float(params.stepsU));
+	prog.set("uStepV", 2.0f * params.v / float(params.stepsV));
+	prog.set("uStepsU", float(params.stepsU));
+	prog.set("uStepsV", float(params.stepsV));
+	for (int k = 0; k < 13; ++k) prog.set(kVarNames[k], params.vars[k]);
+	prog.set("t", view.t);
+	prog.set("eps", view.eps);
+	prog.set("uFirstPoint", view.firstPoint);
+	prog.set("scaleNorm", params.scaleNorm);
 	const bool deformation = deformCode_.has_value()
 		|| params.textInputSymR.find_first_not_of(" \t\r\n") != std::string::npos;
-	program_.set("deformationEnabled", deformation ? 1 : 0);
+	prog.set("deformationEnabled", deformation ? 1 : 0);
 
 	// Blender, vagues, symétrie
-	program_.set("blendU", glm::vec4(params.blenderU, 0.0f));
-	program_.set("blendO", params.blenderO);
-	program_.set("normValX", params.normVal.x);
-	program_.set("normCoeffX", params.normCoeff.x);
-	program_.set("normValY", params.normVal.y);
-	program_.set("normCoeffY", params.normCoeff.y);
-	program_.set("normValZ", params.normVal.z);
-	program_.set("normCoeffZ", params.normCoeff.z);
+	prog.set("blendU", glm::vec4(params.blenderU, 0.0f));
+	prog.set("blendO", params.blenderO);
+	prog.set("normValX", params.normVal.x);
+	prog.set("normCoeffX", params.normCoeff.x);
+	prog.set("normValY", params.normVal.y);
+	prog.set("normCoeffY", params.normCoeff.y);
+	prog.set("normValZ", params.normVal.z);
+	prog.set("normCoeffZ", params.normCoeff.z);
 
 	const int symX = std::max(params.symmetrizeX, 1), symY = std::max(params.symmetrizeY, 1), symZ = std::max(params.symmetrizeZ, 1);
-	program_.set("uSymX", float(symX));
-	program_.set("uSymY", float(symY));
-	program_.set("uSymZ", float(symZ));
-	program_.set("uSymAngle", params.symmetrizeAngle);
+	prog.set("uSymX", float(symX));
+	prog.set("uSymY", float(symY));
+	prog.set("uSymZ", float(symZ));
+	prog.set("uSymAngle", params.symmetrizeAngle);
 	auto axisIndex = [&](size_t k, float fallback) {
 		if (k >= params.symmetrizeOrder.size()) return fallback;
 		char c = params.symmetrizeOrder[k];
 		return c == 'x' ? 0.0f : c == 'y' ? 1.0f : c == 'z' ? 2.0f : fallback;
 	};
-	program_.set("uSymOrder", glm::vec3(axisIndex(0, 0.0f), axisIndex(1, 1.0f), axisIndex(2, 2.0f)));
-	program_.set("uSymCenter", params.centerSymmetry);
-	program_.set("uSymAdditive", params.addSymmetry ? 1 : 0);
+	prog.set("uSymOrder", glm::vec3(axisIndex(0, 0.0f), axisIndex(1, 1.0f), axisIndex(2, 2.0f)));
+	prog.set("uSymCenter", params.centerSymmetry);
+	prog.set("uSymAdditive", params.addSymmetry ? 1 : 0);
 	// Nombre de copies : comme countSyms (js/ribbon.js).
 	const int copies = params.addSymmetry ? 1 + (symX - 1) + (symY - 1) + (symZ - 1) : symX * symY * symZ;
 
 	// Shader couleur : mêmes valeurs que updateAllUniforms (js/GPUShaderMesh.js).
-	program_.set("invcol", shading.invcol ? 1.0f : 0.0f);
-	program_.set("islight", shading.islight ? 1.0f : 0.0f);
-	program_.set("P", shading.P);
-	program_.set("Q", shading.Q);
-	program_.set("S", shading.S);
-	program_.set("T", shading.T);
-	program_.set("U", shading.U);
-	program_.set("opt1", shading.opt1 ? 1.0f : 0.0f);
-	program_.set("opt2", shading.opt2 ? 1.0f : 0.0f);
-	program_.set("opt3", shading.opt3 ? 1.0f : 0.0f);
-	program_.set("meshBg", shading.meshBg);
-	program_.set("meshFg", shading.meshFg);
-	program_.set("lampPosition", shading.lampPosition);
-	program_.set("lampIntensity", shading.lampIntensity);
-	program_.set("lampRadius", shading.lampRadius);
-	program_.set("lampSpecularIntensity", shading.lampSpecularIntensity);
-	program_.set("lampSpecularPower", shading.lampSpecularPower);
-	program_.set("colorContrast", shading.colorContrast);
-	program_.set("colorRotation", shading.colorRotation);
-	program_.set("backgroundColor", view.background);
-	program_.set("gridU", float(params.stepsU));
-	program_.set("gridV", float(params.stepsV));
-	program_.set("lineWidth", 1.0f);
-	program_.set("uvCoeff", params.uvCoeff);
-	program_.set("uvParamsCoeff", params.uvParamsCoeff);
+	prog.set("invcol", shading.invcol ? 1.0f : 0.0f);
+	prog.set("islight", shading.islight ? 1.0f : 0.0f);
+	prog.set("P", shading.P);
+	prog.set("Q", shading.Q);
+	prog.set("S", shading.S);
+	prog.set("T", shading.T);
+	prog.set("U", shading.U);
+	prog.set("opt1", shading.opt1 ? 1.0f : 0.0f);
+	prog.set("opt2", shading.opt2 ? 1.0f : 0.0f);
+	prog.set("opt3", shading.opt3 ? 1.0f : 0.0f);
+	prog.set("meshBg", shading.meshBg);
+	prog.set("meshFg", shading.meshFg);
+	prog.set("lampPosition", shading.lampPosition);
+	prog.set("lampIntensity", shading.lampIntensity);
+	prog.set("lampRadius", shading.lampRadius);
+	prog.set("lampSpecularIntensity", shading.lampSpecularIntensity);
+	prog.set("lampSpecularPower", shading.lampSpecularPower);
+	prog.set("colorContrast", shading.colorContrast);
+	prog.set("colorRotation", shading.colorRotation);
+	prog.set("backgroundColor", view.background);
+	prog.set("gridU", float(params.stepsU));
+	prog.set("gridV", float(params.stepsV));
+	prog.set("lineWidth", 1.0f);
+	prog.set("uvCoeff", params.uvCoeff);
+	prog.set("uvParamsCoeff", params.uvParamsCoeff);
+
+	return copies;
+}
+
+void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
+	const OrbitCamera& camera, const glm::mat4& projection) {
+	if (!program_.valid()) return;
+	ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
+	const int copies = applyUniforms(program_, params, shading, view, camera, projection);
 
 	glPolygonMode(GL_FRONT_AND_BACK, view.wireframe ? GL_LINE : GL_FILL);
 	glBindVertexArray(vao_);
 	glDrawElementsInstanced(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr, copies);
 	glBindVertexArray(0);
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+}
+
+bool SurfaceMesh::captureGeometry(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
+	const OrbitCamera& camera, ExportGeometry& out, std::string& error) {
+	if (vertexSource_.empty()) { error = "Aucun maillage compilé."; return false; }
+	ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
+
+	const size_t verticesPerCopy = size_t(params.stepsU + 1) * size_t(params.stepsV + 1);
+	const int symX = std::max(params.symmetrizeX, 1), symY = std::max(params.symmetrizeY, 1), symZ = std::max(params.symmetrizeZ, 1);
+	const size_t copies = params.addSymmetry ? size_t(1 + (symX - 1) + (symY - 1) + (symZ - 1)) : size_t(symX) * symY * symZ;
+	const size_t total = verticesPerCopy * copies;
+	constexpr size_t kMaxVertices = 40'000'000;   // ~1 Go de positions + normales en mémoire vidéo
+	if (total > kMaxVertices) {
+		error = "Maillage trop grand pour l'export (" + std::to_string(total) + " sommets). Réduisez la résolution ou les copies.";
+		return false;
+	}
+
+	// Même vertex shader que l'affichage ; le fragment shader ne sert pas (rastérisation coupée).
+	ShaderProgram probe;
+	static const char* kFragment = "#version 460 core\nout vec4 fragColor;\nvoid main() { fragColor = vec4(0.0); }\n";
+	if (!probe.build(vertexSource_, kFragment, {"vPosition", "vNormal"})) {
+		error = probe.lastError();
+		return false;
+	}
+
+	GLuint buffers[2];
+	glGenBuffers(2, buffers);
+	for (GLuint b : buffers) {
+		glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, b);
+		glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, GLsizeiptr(total * sizeof(glm::vec3)), nullptr, GL_STREAM_READ);
+	}
+
+	applyUniforms(probe, params, shading, view, camera, camera.projection(1.0f));
+	glEnable(GL_RASTERIZER_DISCARD);
+	glBindVertexArray(vao_);
+	glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffers[0]);
+	glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 1, buffers[1]);
+	glBeginTransformFeedback(GL_POINTS);
+	// Les instances sont traitées dans l'ordre : copie 0, puis 1... comme les indices ci-dessous.
+	glDrawArraysInstanced(GL_POINTS, 0, GLsizei(verticesPerCopy), GLsizei(copies));
+	glEndTransformFeedback();
+	glBindVertexArray(0);
+	glDisable(GL_RASTERIZER_DISCARD);
+
+	out.positions.resize(total);
+	out.normals.resize(total);
+	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, buffers[0]);
+	glGetBufferSubData(GL_TRANSFORM_FEEDBACK_BUFFER, 0, GLsizeiptr(total * sizeof(glm::vec3)), out.positions.data());
+	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, buffers[1]);
+	glGetBufferSubData(GL_TRANSFORM_FEEDBACK_BUFFER, 0, GLsizeiptr(total * sizeof(glm::vec3)), out.normals.data());
+	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0);
+	glDeleteBuffers(2, buffers);
+
+	// vPosition est en coordonnées objet : on applique la matrice monde (vNormal l'est déjà).
+	const glm::mat4 world = worldMatrix(params);
+	for (glm::vec3& p : out.positions) p = glm::vec3(world * glm::vec4(p, 1.0f));
+
+	out.indices.clear();
+	out.indices.reserve(indices_.size() * copies);
+	for (size_t c = 0; c < copies; ++c) {
+		const uint32_t offset = uint32_t(c * verticesPerCopy);
+		for (uint32_t idx : indices_) out.indices.push_back(idx + offset);
+	}
+	return true;
 }

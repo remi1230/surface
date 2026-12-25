@@ -36,6 +36,8 @@ void writeFramebufferPPM(const char* path, int w, int h) {
 } // namespace
 
 App::~App() {
+	// La prise en cours est terminée proprement (fichier lisible) avant de quitter le contexte GL.
+	if (recorder_) finishRecording();
 	surface_.reset();
 	if (imguiReady_) {
 		ImGui_ImplOpenGL3_Shutdown();
@@ -137,7 +139,28 @@ bool App::init() {
 	editor_.setErrors(surface_->fragmentErrors());
 	showEditor_ = std::getenv("SURFACE_EDITOR") != nullptr;   // ouvre l'éditeur au démarrage
 	loadDeformShader(0);
+
+	// Historique de la session précédente, puis l'état de départ comme nouvelle entrée.
+	history_.load(ShaderLibrary::defaultUserPath("history.json"));
+	polledSnapshot_ = snapshot(false).dump();
+	history_.commit(nlohmann::json::parse(polledSnapshot_), glfwGetTime());
+
+	// SURFACE_SCENE=<fichier.json> charge une scène au démarrage (vérifications).
+	if (const char* scene = std::getenv("SURFACE_SCENE")) importSceneFile(scene);
 	return true;
+}
+
+int App::deformCodeLine() const {
+	const std::string tag = "float result = 0.0;";
+	const size_t pos = deformHeader_.find(tag);
+	if (pos == std::string::npos) return 1;
+	return 1 + int(std::count(deformHeader_.begin(), deformHeader_.begin() + long(pos + tag.size()), '\n'));
+}
+
+void App::renderScene(const glm::mat4& projection) {
+	glClearColor(view_.background.r, view_.background.g, view_.background.b, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+	surface_->draw(params_, shading_, view_, camera_, projection);
 }
 
 void App::loadDeformShader(int index) {
@@ -261,18 +284,27 @@ void App::run() {
 		double now = glfwGetTime();
 		float dt = float(now - lastTime);
 		lastTime = now;
-		if (view_.playing) view_.t += dt * view_.timeSpeed;
+		// Pendant une prise, le temps avance d'exactement 1/fps par image (prise hors temps réel).
+		const bool recording = recorder_ && recorder_->recording();
+		if (recording) dt = 1.0f / float(video_.fps);
+		stepSimulation(dt);
 
 		ImGui_ImplOpenGL3_NewFrame();
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
+		drawMenuBar();
 		// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 
 		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
-			surface_->hasDeformationCode(), ImGui::GetIO().Framerate};
-		PanelActions actions = drawSurfacePanel(params_, shading_, view_, info);
+			surface_->hasDeformationCode(), recording, stopRequested_,
+			recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
+		PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
+		if (actions.toggleRecording) {
+			if (recording) requestStopRecording();
+			else startRecording();
+		}
 		if (actions.selectedShader >= 0) selectShader(actions.selectedShader);
 		if (actions.openShaderEditor) showEditor_ = true;
 		if (actions.openDeformEditor) showDeformEditor_ = true;
@@ -290,16 +322,20 @@ void App::run() {
 			else camera_.reset();
 		}
 
+		handleShortcuts();
+		drawHistoryBar();
+		drawNotification(now);
+		pollHistory(now);
 		handleCameraInput(dt);
 
 		int fbw, fbh;
 		glfwGetFramebufferSize(window_, &fbw, &fbh);
 		glViewport(0, 0, fbw, fbh);
-		glClearColor(view_.background.r, view_.background.g, view_.background.b, 1.0f);
-		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-		if (fbw > 0 && fbh > 0)
-			surface_->draw(params_, shading_, view_, camera_, float(fbw) / float(fbh));
+		if (fbw > 0 && fbh > 0) {
+			renderScene(camera_.projection(float(fbw) / float(fbh)));
+			if (recorder_ && recorder_->recording()) recordFrame();
+			drawVideoOverlay(fbw, fbh);
+		}
 
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

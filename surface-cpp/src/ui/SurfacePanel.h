@@ -17,6 +17,7 @@ struct PanelActions {
 	bool openShaderEditor = false;
 	bool openDeformEditor = false;
 	bool clearDeformCode = false;   ///< L'équation de déformation remplace le code de l'éditeur
+	bool toggleRecording = false;   ///< Démarrer, ou demander l'arrêt de la prise vidéo
 };
 
 /** Données affichées par le panneau, en lecture seule. */
@@ -27,6 +28,9 @@ struct PanelInfo {
 	const std::string& positionCode;
 	const ShaderLibrary& shaders;
 	bool deformCodeActive;   ///< Le code de l'éditeur de déformation est appliqué
+	bool recording;          ///< Prise vidéo en cours
+	bool stopPending;        ///< Arrêt demandé, en attente de la fin du tour (boucle)
+	int recordedFrames;
 	float fps;
 };
 
@@ -34,4 +38,5 @@ struct PanelInfo {
  * Panneau principal provisoire : système de coordonnées, catalogue des formes,
  * équations en notation abrégée, domaine u/v, résolution, variables A..M, temps.
  */
-PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, ViewState& view, const PanelInfo& info);
+PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, ViewState& view,
+	VideoSettings& video, const PanelInfo& info);

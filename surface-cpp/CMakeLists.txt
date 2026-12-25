@@ -74,6 +74,9 @@ add_library(surface_core STATIC
 	src/core/PositionGLSL.cpp
 	src/core/FragmentGLSL.cpp
 	src/core/ShaderLibrary.cpp
+	src/core/Scene.cpp
+	src/core/MeshExport.cpp
+	src/core/History.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json PkgConfig::PCRE2)
@@ -90,6 +93,10 @@ add_executable(surface
 	src/render/SurfaceMesh.cpp
 	src/ui/SurfacePanel.cpp
 	src/ui/ShaderEditor.cpp
+	src/app/AppDocument.cpp
+	src/app/AppVideo.cpp
+	src/app/FileDialog.cpp
+	src/render/VideoRecorder.cpp
 )
 target_link_libraries(surface PRIVATE surface_core imgui textedit glfw PkgConfig::EPOXY OpenGL::GL)
 target_compile_definitions(surface PRIVATE
@@ -124,3 +131,22 @@ add_executable(test_shader_library tests/test_shader_library.cpp)
 target_link_libraries(test_shader_library PRIVATE surface_core)
 target_compile_definitions(test_shader_library PRIVATE SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME shader_library COMMAND test_shader_library)
+
+add_executable(test_scene tests/test_scene.cpp)
+target_link_libraries(test_scene PRIVATE surface_core)
+target_compile_definitions(test_scene PRIVATE SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_test(NAME scene COMMAND test_scene)
+
+add_executable(test_gpu_export
+	tests/test_gpu_export.cpp
+	src/gl/ShaderProgram.cpp
+	src/render/OrbitCamera.cpp
+	src/render/SurfaceMesh.cpp
+	src/render/VideoRecorder.cpp
+)
+target_link_libraries(test_gpu_export PRIVATE surface_core glfw PkgConfig::EPOXY OpenGL::GL)
+target_compile_definitions(test_gpu_export PRIVATE
+	SURFACE_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
+	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+)
+add_test(NAME gpu_export COMMAND test_gpu_export)

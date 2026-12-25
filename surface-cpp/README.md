@@ -24,7 +24,8 @@ Les shaders sont lus au lancement depuis `shaders/` : on peut les modifier sans 
 
 `SURFACE_CAPTURE=capture.ppm ./build/surface` enregistre la 60ᵉ image puis quitte (pour les vérifications).
 `SURFACE_FORM="Klein Bottle"` choisit la forme de départ, `SURFACE_SHADER="Marble"` le shader
-couleur, et `SURFACE_EDITOR=1` ouvre l'éditeur de shader au lancement.
+couleur, `SURFACE_SCENE=fichier.json` charge une scène, et `SURFACE_EDITOR=1` ouvre l'éditeur
+de shader au lancement.
 
 ## Shaders couleur
 
@@ -37,6 +38,27 @@ ne sont jamais réécrits, « Rétablir l'original » annule une modification).
 Les shaders de déformation (« Éditer la déformation... ») fonctionnent de la même façon :
 le code entre `float result = 0.0;` et `return result;` est appliqué par Ctrl+S, remplace
 l'équation de déformation, et est enregistré dans `~/.local/share/surface/normal_shaders.json`.
+
+## Scènes, export, historique et vidéo
+
+- **Fichier > Ouvrir une scène** (Ctrl+O) lit les JSON de la version web (mêmes règles
+  qu'`applyImportedJSON`), **Fichier > Exemples** propose les 11 scènes d'exemple, et
+  **Enregistrer la scène** (Ctrl+S) écrit un JSON que la version web sait relire. Les réglages
+  propres à la version C++ (couleurs, lampe, caméra, ordre de symétrie...) vont dans la clé
+  `surfaceCpp`, ignorée par le web ; les clés inconnues d'une scène importée sont conservées.
+- **Exporter en OBJ / STL** : le maillage affiché est relu sur le GPU (transform feedback),
+  copies de symétrie et déformations comprises, puis écrit en main droite (OBJ avec normales,
+  STL binaire).
+- **Annuler / refaire** : Ctrl+Z, Ctrl+Y (ou Ctrl+Maj+Z), menu Édition ou la barre en bas de
+  l'écran. Les 30 dernières entrées sont gardées d'une session à l'autre
+  (`~/.local/share/surface/history.json`).
+- **Vidéo** (section Vidéo du panneau) : prise image par image à pas fixe (1/60 s), encodée
+  par ffmpeg en MP4 (H.264) ou WebM (VP9) dans `~/Vidéos`. Carré centré à la résolution
+  choisie ou plein cadre (×1 ou ×2) ; en **boucle parfaite**, la caméra tourne et la prise
+  s'arrête exactement au bout d'un tour.
+
+Les boîtes de dialogue utilisent `zenity` (installé avec GNOME) ; sans lui, les fichiers vont
+directement dans `~/Documents`.
 
 ## Symétrisation et déformations
 
@@ -57,6 +79,10 @@ ctest --test-dir build --output-on-failure
 - `forms_compile` : chaque forme, chacun des 226 shaders couleur et les shaders de déformation
   doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
 - `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés.
+- `scene` : lecture et aller-retour sans perte des 11 scènes d'exemple, historique.
+- `gpu_export` : les scènes d'exemple compilent, la relecture GPU donne le bon maillage
+  (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
+  les images envoyées (vérifié avec ffprobe).
 
 ## Données reprises de la version web
 
@@ -86,5 +112,5 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 2. ✅ Transpileur de la notation abrégée, 3 systèmes de coordonnées, 51 formes prédéfinies
 3. ✅ Shaders de couleur, éclairage, éditeur GLSL avec erreurs à la ligne
 4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
-5. Import/export JSON/OBJ/STL, historique, vidéo
+5. ✅ Scènes JSON (compatibles web), export OBJ/STL, historique, vidéo, rotation automatique
 6. Reste de l'interface et raccourcis

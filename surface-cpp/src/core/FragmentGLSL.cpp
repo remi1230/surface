@@ -259,9 +259,17 @@ std::string composeFragmentShader(const std::string& fragTemplate, const EditorP
 	if (realEquation && std::regex_search(code, std::regex(R"(\beq[xyz]\b)")))
 		eqInit = "\tvec3 _eqUV = eqPos(u, v);\n\teqx = _eqUV.x; eqy = _eqUV.y; eqz = _eqUV.z;";
 
+	// Un shader qui déclare sa propre variable PI (ou E, Z...) se heurterait au #define du
+	// gabarit (« float 3.14159265358979 = ... ») : on retire la macro avant son code.
+	std::string undefs;
+	for (const char* macro : {"PI", "TWO_PI", "HALF_PI", "E", "Z", "W"}) {
+		const std::regex declaration(std::string(R"(\b(?:float|int|uint|bool|double|vec[234])\s+)") + macro + R"(\b\s*[=;,\[])");
+		if (std::regex_search(code, declaration)) undefs += std::string("#undef ") + macro + "\n";
+	}
+
 	std::string src = fragTemplate;
 	replaceFirst(src, "//@ACCESSORS@", realEquation ? equationAccessors(positionCode) : std::string(kEquationAccessorsStub));
-	replaceFirst(src, "//@USER_FUNCTIONS@", "#line " + std::to_string(parts.funcsLine) + "\n" + renameBareMacroNames(parts.rawFuncs));
+	replaceFirst(src, "//@USER_FUNCTIONS@", undefs + "#line " + std::to_string(parts.funcsLine) + "\n" + renameBareMacroNames(parts.rawFuncs));
 	replaceFirst(src, "//@EQ_INIT@", eqInit);
 	replaceFirst(src, "//@BODY@", "#line " + std::to_string(parts.bodyLine) + "\n" + renameBareMacroNames(parts.rawBody));
 	return src;

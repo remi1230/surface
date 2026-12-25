@@ -56,6 +56,10 @@ l'équation de déformation, et est enregistré dans `~/.local/share/surface/nor
   par ffmpeg en MP4 (H.264) ou WebM (VP9) dans `~/Vidéos`. Carré centré à la résolution
   choisie ou plein cadre (×1 ou ×2) ; en **boucle parfaite**, la caméra tourne et la prise
   s'arrête exactement au bout d'un tour.
+- **Travelling cinématique** (touche C ou section Temps) : la caméra décrit une spirale autour de
+  la cible, avec un balancement vertical, comme `updateTravellingCamera`.
+- **Prise plein écran** (Maj+F ou section Vidéo) : plein écran sans interface, prise en plein
+  cadre ; Maj+F (ou Échap) arrête, en boucle parfaite la prise se termine sur le tour entier.
 
 - **Importer un OBJ** : un OBJ en grille (ceux qu'exporte l'application, `.surface.obj`) est
   remis en grille u × v comme sur le web ; ses sommets vont une fois au GPU (SSBO) et les
@@ -129,4 +133,4 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
 5. ✅ Scènes JSON (compatibles web), export OBJ/STL, historique, vidéo, rotation automatique
 6. En cours : ✅ finitions (police, raccourcis, repères, éditeur de maillage, import OBJ) ;
-   travelling cinématique et prise plein écran ; mode marche
+   ✅ travelling cinématique et prise plein écran ; mode marche

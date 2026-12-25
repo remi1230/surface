@@ -12,11 +12,13 @@
 #include <imgui.h>
 
 #include <glm/gtc/constants.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 #include "app/FileDialog.h"
 
 void App::stepSimulation(float dt) {
 	if (view_.playing) view_.t += dt * view_.timeSpeed;
+	if (travelling_.active) { updateTravelling(dt); return; }   // la spirale possède la caméra
 
 	if (view_.rotateType == AutoRotate::None) return;
 	// rotateSpeed par 1/60 s ; une boucle parfaite impose son propre pas, figé au départ.
@@ -117,6 +119,7 @@ void App::finishRecording() {
 	} else {
 		notify(error, true);
 	}
+	endFullscreenTake();
 }
 
 void App::recordFrame() {
@@ -152,7 +155,89 @@ void App::drawVideoOverlay(int fbw, int fbh) {
 		const ImVec2 pos(vp->WorkPos.x + vp->WorkSize.x - 210.0f, vp->WorkPos.y + 14.0f);
 		draw->AddCircleFilled(ImVec2(pos.x + 8.0f, pos.y + 8.0f), 7.0f, IM_COL32(230, 40, 40, 255));
 		char text[64];
-		std::snprintf(text, sizeof text, "REC  %d images%s", recorder_->frameCount(), stopRequested_ ? " (fin du tour)" : "");
+		std::snprintf(text, sizeof text, "REC  %d images%s", recorder_->frameCount(),
+			stopRequested_ ? " (fin du tour)" : cinema_.active ? "  —  Maj+F pour arrêter" : "");
 		draw->AddText(ImVec2(pos.x + 22.0f, pos.y), IM_COL32(255, 255, 255, 230), text);
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Travelling cinématique (startTravelling / updateTravellingCamera, js/bab.js)
+// ---------------------------------------------------------------------------
+void App::toggleTravelling() {
+	if (travelling_.active) {
+		// stopTravelling : l'orbite reprend telle qu'on l'avait laissée.
+		travelling_.active = false;
+		camera_.freePose.reset();
+		return;
+	}
+	// Pose de départ en vecteurs monde : la spirale reste cohérente quel que soit le
+	// vecteur haut de la forme (Y ou Z).
+	travelling_.active = true;
+	travelling_.elapsed = 0.0f;
+	travelling_.center = camera_.target;
+	travelling_.initialOffset = camera_.position() - camera_.target;
+	travelling_.up = glm::normalize(camera_.upVector);
+	updateTravelling(0.0f);
+}
+
+void App::updateTravelling(float dt) {
+	Travelling& s = travelling_;
+	s.elapsed += dt;
+	const float t = s.elapsed;
+
+	glm::vec3 v = glm::angleAxis(t * s.angSpeed, s.up) * s.initialOffset;
+	v *= 1.0f + s.radAmpRatio * std::sin(t * s.radSpeed);
+	if (s.betaAmp != 0.0f) {
+		glm::vec3 perp = glm::cross(s.up, v);
+		if (glm::dot(perp, perp) > 1e-8f) {
+			perp = glm::normalize(perp);
+			v = glm::angleAxis(s.betaAmp * std::sin(t * s.betaSpeed), perp) * v;
+		}
+	}
+	camera_.freePose = OrbitCamera::FreePose{s.center + v, s.center, s.up};
+}
+
+// ---------------------------------------------------------------------------
+// Prise plein écran (startOrbitCinema / stopOrbitCinema, js/ui.js)
+// ---------------------------------------------------------------------------
+void App::setFullscreen(bool fullscreen) {
+	if (fullscreen) {
+		// Wayland ne donne pas la position des fenêtres (le compositeur la gère).
+		if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) glfwGetWindowPos(window_, &cinema_.windowX, &cinema_.windowY);
+		glfwGetWindowSize(window_, &cinema_.windowW, &cinema_.windowH);
+		GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+		if (!monitor) return;
+		const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+		glfwSetWindowMonitor(window_, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+	} else {
+		glfwSetWindowMonitor(window_, nullptr, cinema_.windowX, cinema_.windowY, cinema_.windowW, cinema_.windowH, 0);
+	}
+}
+
+void App::toggleFullscreenTake() {
+	if (!cinema_.active) {
+		if (recorder_) { notify("Une prise est déjà en cours.", true); return; }
+		cinema_.active = true;
+		cinema_.savedFullFrame = video_.fullFrame;
+		video_.fullFrame = true;
+		setFullscreen(true);
+		cinema_.framesBeforeStart = 10;   // la prise démarre une fois la fenêtre redimensionnée
+		return;
+	}
+	// En boucle parfaite, l'arrêt attend la fin du tour ; endFullscreenTake suivra.
+	if (recorder_ && framesPerTurn_ > 0) {
+		requestStopRecording();
+		return;
+	}
+	if (recorder_) finishRecording();
+	endFullscreenTake();
+}
+
+void App::endFullscreenTake() {
+	if (!cinema_.active) return;
+	cinema_.active = false;
+	cinema_.framesBeforeStart = 0;
+	video_.fullFrame = cinema_.savedFullFrame;
+	setFullscreen(false);
 }

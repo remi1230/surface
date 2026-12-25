@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <glm/glm.hpp>
 
 struct FormOrient;
@@ -33,6 +35,11 @@ public:
 	glm::mat4 projection(float aspect) const;
 	/// Projection avec un champ vertical donné (cadrage des prises vidéo).
 	glm::mat4 projection(float aspect, float fovY) const;
+
+	/// Pose imposée par un autre mode de caméra (travelling, marche) : position, point visé
+	/// et vecteur haut. Tant qu'elle est définie, elle remplace l'orbite (alpha, beta, rayon).
+	struct FreePose { glm::vec3 position{0.0f}; glm::vec3 lookAt{0.0f}; glm::vec3 up{0.0f, 1.0f, 0.0f}; };
+	std::optional<FreePose> freePose;
 
 	float alpha = 0.0f;
 	float beta = 0.0f;

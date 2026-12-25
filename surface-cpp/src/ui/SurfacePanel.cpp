@@ -252,6 +252,8 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		int rotation = int(view.rotateType);
 		if (ImGui::Combo("Rotation auto", &rotation, kRotations, IM_ARRAYSIZE(kRotations))) view.rotateType = AutoRotate(rotation);
 		ImGui::SliderFloat("Vitesse de rotation", &view.rotateSpeed, -0.05f, 0.05f, "%.4f");
+		if (ImGui::Button(info.travelling ? "Arrêter le travelling (C)" : "Travelling (C)")) actions.toggleTravelling = true;
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Caméra en spirale automatique autour de la surface.");
 		ImGui::Checkbox("Fil de fer", &view.wireframe);
 		ImGui::ColorEdit3("Fond", &view.background.x);
 		if (ImGui::Button("Recadrer la caméra")) actions.resetCamera = true;
@@ -315,6 +317,9 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 
 		if (!info.recording) {
 			if (ImGui::Button("Enregistrer")) actions.toggleRecording = true;
+			ImGui::SameLine();
+			if (ImGui::Button("Prise plein écran (Maj+F)")) actions.fullscreenTake = true;
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Plein écran sans interface ; Maj+F ou Échap pour arrêter.");
 		} else if (info.stopPending) {
 			ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f), "Arrêt à la fin du tour... (%d images)", info.recordedFrames);
 		} else {

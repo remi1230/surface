@@ -116,6 +116,7 @@ void OrbitCamera::update(float dt) {
 }
 
 glm::vec3 OrbitCamera::position() const {
+	if (freePose) return freePose->position;
 	float sb = std::sin(beta);
 	if (std::fabs(sb) < kMinSinBeta) sb = sb < 0.0f ? -kMinSinBeta : kMinSinBeta;
 	glm::vec3 local = radius * glm::vec3(std::cos(alpha) * sb, std::cos(beta), std::sin(alpha) * sb);
@@ -123,6 +124,7 @@ glm::vec3 OrbitCamera::position() const {
 }
 
 glm::mat4 OrbitCamera::view() const {
+	if (freePose) return glm::lookAtLH(freePose->position, freePose->lookAt, freePose->up);
 	// allowUpsideDown de Babylon : passé sous le pôle, le vecteur haut s'inverse.
 	const glm::vec3 up = std::sin(beta) < 0.0f ? -upVector : upVector;
 	return glm::lookAtLH(position(), target, up);

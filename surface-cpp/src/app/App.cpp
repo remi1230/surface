@@ -313,7 +313,7 @@ void App::renderScene(const glm::mat4& projection) {
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	surface_->draw(params_, shading_, view_, camera_, projection);
 	if (!helpers_) helpers_ = std::make_unique<SceneHelpers>();
-	helpers_->draw(view_.helpers, projection * camera_.view(), view_.background);
+	if (!cinema_.active) helpers_->draw(view_.helpers, projection * camera_.view(), view_.background);
 }
 
 void App::equationsChanged() {
@@ -349,6 +349,11 @@ void App::handleKeyShortcuts() {
 		if (ImGui::IsKeyPressed(ImGuiKey_KeypadAdd) || ImGui::IsKeyPressed(ImGuiKey_Equal)) view_.rotateSpeed *= 1.2f;
 		if (ImGui::IsKeyPressed(ImGuiKey_KeypadSubtract) || ImGui::IsKeyPressed(ImGuiKey_Minus)) view_.rotateSpeed /= 1.2f;
 		return;
+	}
+	// Échap quitte la prise plein écran (comme la sortie du plein écran du navigateur).
+	if (cinema_.active && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+		if (recorder_) finishRecording();
+		endFullscreenTake();
 	}
 	// F8 / F10 : temps -0,25 / +0,25 ; F9 : pause.
 	if (ImGui::IsKeyPressed(ImGuiKey_F8)) view_.t -= 0.25f;
@@ -388,6 +393,8 @@ void App::handleKeyShortcuts() {
 		case 'B': view_.wireframe = !view_.wireframe; break;
 		case 'V': if (currentForm_ >= 0) camera_.viewOnAxis(forms_[size_t(currentForm_)].orient); break;
 		case 'Q': EquationTools::firstInputToOthers(params_); equationsChanged(); break;
+		case 'c': toggleTravelling(); break;
+		case 'F': toggleFullscreenTake(); break;
 		case 'L': video_.loop = !video_.loop; notify(video_.loop ? "Boucle parfaite activée" : "Boucle parfaite désactivée"); break;
 		default: break;
 		}
@@ -496,8 +503,8 @@ void App::handleCameraInput(float dt) {
 	lastMouseX_ = mx;
 	lastMouseY_ = my;
 
-	// La souris appartient à ImGui quand elle survole un panneau.
-	if (!ImGui::GetIO().WantCaptureMouse) {
+	// La souris appartient à ImGui quand elle survole un panneau ; le travelling possède la caméra.
+	if (!ImGui::GetIO().WantCaptureMouse && !travelling_.active) {
 		if (glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) camera_.rotate(dx, dy);
 		if (glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS) camera_.pan(dx, dy);
 		if (pendingScroll_ != 0.0f) camera_.zoom(pendingScroll_);
@@ -505,6 +512,55 @@ void App::handleCameraInput(float dt) {
 	pendingScroll_ = 0.0f;
 
 	camera_.update(dt);
+}
+
+void App::drawInterface(bool recording) {
+	drawMenuBar();
+	// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
+	ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
+
+	PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
+		surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
+		surface_->positionOverride().has_value(), importedName_, travelling_.active,
+		recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
+	PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
+	if (actions.toggleUvToXy) {
+		sceneMeta_.uvToXy = !sceneMeta_.uvToXy;
+		convertUvToXy(params_, sceneMeta_.uvToXy);
+		actions.rebuildShader = true;
+	}
+	if (actions.toggleWriting) {
+		view_.longWriting = !view_.longWriting;
+		EquationTools::switchWritingType(params_, view_.longWriting);
+		actions.rebuildShader = true;
+	}
+	if (actions.resetEquations) { EquationTools::resetEquations(params_); actions.rebuildShader = true; }
+	if (actions.toggleTravelling) toggleTravelling();
+	if (actions.fullscreenTake) toggleFullscreenTake();
+	if (actions.toggleRecording) {
+		if (recording) requestStopRecording();
+		else startRecording();
+	}
+	if (actions.selectedShader >= 0) selectShader(actions.selectedShader);
+	if (actions.openShaderEditor) showEditor_ = true;
+	if (actions.openDeformEditor) showDeformEditor_ = true;
+	if (actions.openGeometryEditor) {
+		// Sans maillage GLSL actif, l'éditeur repart du GLSL des équations courantes.
+		if (!showGeometryEditor_ && !surface_->positionOverride()) geometryEditor_.load(geometryDocument(""));
+		showGeometryEditor_ = true;
+	}
+	if (actions.useEquations) useEquations();
+	// Taper une équation de déformation remplace le code de l'éditeur (comme le web).
+	if (actions.clearDeformCode && surface_->hasDeformationCode()) {
+		surface_->setDeformationCode(params_, std::nullopt, 1);
+		actions.rebuildShader = false;
+	}
+	if (showEditor_) handleEditorActions(editor_.draw(shaders_, shading_.shaderIndex, &showEditor_));
+	if (showDeformEditor_) handleDeformEditorActions(deformEditor_.draw(deformShaders_, deformShaderIndex_, &showDeformEditor_));
+	if (showGeometryEditor_) handleGeometryEditorActions(geometryEditor_.draw(geometryShaders_, geometryShaderIndex_, &showGeometryEditor_));
+	if (actions.selectedForm >= 0) selectForm(actions.selectedForm);
+	else if (actions.rebuildShader) surface_->rebuild(params_);
+	if (actions.resetCamera) recenterCamera();
 }
 
 void App::run() {
@@ -528,55 +584,18 @@ void App::run() {
 		ImGui_ImplGlfw_NewFrame();
 		ImGui::NewFrame();
 
-		drawMenuBar();
-		// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
-		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
-
-		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
-			surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
-			surface_->positionOverride().has_value(), importedName_,
-			recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
-		PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
-		if (actions.toggleUvToXy) {
-			sceneMeta_.uvToXy = !sceneMeta_.uvToXy;
-			convertUvToXy(params_, sceneMeta_.uvToXy);
-			actions.rebuildShader = true;
+		// La prise plein écran masque toute l'interface (cinemaHideOverlays).
+		if (!cinema_.active) {
+			drawInterface(recording);
+			drawHistoryBar();
+			drawNotification(now);
+		} else if (cinema_.framesBeforeStart > 0 && --cinema_.framesBeforeStart == 0) {
+			startRecording();
+			if (!recorder_) endFullscreenTake();
 		}
-		if (actions.toggleWriting) {
-			view_.longWriting = !view_.longWriting;
-			EquationTools::switchWritingType(params_, view_.longWriting);
-			actions.rebuildShader = true;
-		}
-		if (actions.resetEquations) { EquationTools::resetEquations(params_); actions.rebuildShader = true; }
-		if (actions.toggleRecording) {
-			if (recording) requestStopRecording();
-			else startRecording();
-		}
-		if (actions.selectedShader >= 0) selectShader(actions.selectedShader);
-		if (actions.openShaderEditor) showEditor_ = true;
-		if (actions.openDeformEditor) showDeformEditor_ = true;
-		if (actions.openGeometryEditor) {
-			// Sans maillage GLSL actif, l'éditeur repart du GLSL des équations courantes.
-			if (!showGeometryEditor_ && !surface_->positionOverride()) geometryEditor_.load(geometryDocument(""));
-			showGeometryEditor_ = true;
-		}
-		if (actions.useEquations) useEquations();
-		// Taper une équation de déformation remplace le code de l'éditeur (comme le web).
-		if (actions.clearDeformCode && surface_->hasDeformationCode()) {
-			surface_->setDeformationCode(params_, std::nullopt, 1);
-			actions.rebuildShader = false;
-		}
-		if (showEditor_) handleEditorActions(editor_.draw(shaders_, shading_.shaderIndex, &showEditor_));
-		if (showDeformEditor_) handleDeformEditorActions(deformEditor_.draw(deformShaders_, deformShaderIndex_, &showDeformEditor_));
-		if (showGeometryEditor_) handleGeometryEditorActions(geometryEditor_.draw(geometryShaders_, geometryShaderIndex_, &showGeometryEditor_));
-		if (actions.selectedForm >= 0) selectForm(actions.selectedForm);
-		else if (actions.rebuildShader) surface_->rebuild(params_);
-		if (actions.resetCamera) recenterCamera();
 
 		handleShortcuts();
 		handleKeyShortcuts();
-		drawHistoryBar();
-		drawNotification(now);
 		pollHistory(now);
 		handleCameraInput(dt);
 
@@ -587,7 +606,7 @@ void App::run() {
 			renderScene(camera_.projection(float(fbw) / float(fbh)));
 			if (recorder_ && recorder_->recording()) recordFrame();
 			drawVideoOverlay(fbw, fbh);
-			drawHelperLabels(fbw, fbh);
+			if (!cinema_.active) drawHelperLabels(fbw, fbh);
 		}
 
 		ImGui::Render();

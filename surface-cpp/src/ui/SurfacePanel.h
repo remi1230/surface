@@ -22,6 +22,8 @@ struct PanelActions {
 	bool resetEquations = false;
 	bool toggleWriting = false;     ///< Écriture longue / courte
 	bool openGeometryEditor = false;
+	bool toggleTravelling = false;
+	bool fullscreenTake = false;
 	bool useEquations = false;      ///< Quitter le maillage GLSL pour revenir aux équations
 };
 
@@ -37,7 +39,8 @@ struct PanelInfo {
 	bool stopPending;
 	bool uvToXy;             ///< État de la bascule u/v -> X/Y
 	bool geometryActive;     ///< Le maillage GLSL de l'éditeur remplace les équations
-	const std::string& importedName;   ///< OBJ importé affiché (vide sinon)        ///< Arrêt demandé, en attente de la fin du tour (boucle)
+	const std::string& importedName;   ///< OBJ importé affiché (vide sinon)
+	bool travelling;         ///< Travelling cinématique en cours        ///< Arrêt demandé, en attente de la fin du tour (boucle)
 	int recordedFrames;
 	float fps;
 };

@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>
 
 #include "core/Forms.h"
@@ -52,6 +53,8 @@ private:
 	/// « Recadrer la caméra » : orientation de la forme et cible remise au centre du maillage.
 	void recenterCamera();
 	void renderScene(const glm::mat4& projection);
+	/// Menus, panneau et éditeurs (masqués pendant la prise plein écran).
+	void drawInterface(bool recording);
 	/// Raccourcis clavier de la version web (events.js), hors thèmes de couleurs.
 	void handleKeyShortcuts();
 	/// Applique un changement d'équations (recompile la surface).
@@ -87,6 +90,12 @@ private:
 	void recordFrame();
 	float cropSize(int fbw, int fbh) const;
 	void drawVideoOverlay(int fbw, int fbh);
+	// Travelling cinématique (touche C) et prise plein écran (Maj+F).
+	void toggleTravelling();
+	void updateTravelling(float dt);
+	void toggleFullscreenTake();
+	void endFullscreenTake();
+	void setFullscreen(bool fullscreen);
 
 	GLFWwindow* window_ = nullptr;
 	bool imguiReady_ = false;
@@ -137,6 +146,26 @@ private:
 	float rotStep_ = 0.0f;         ///< Boucle parfaite : rotation par image
 	float videoFov_ = 0.8f;
 	float videoAspect_ = 1.0f;
+
+	/// glo.travelling : spirale autour de la cible, pose de départ figée à l'entrée.
+	struct Travelling {
+		bool active = false;
+		float elapsed = 0.0f;
+		glm::vec3 center{0.0f}, initialOffset{0.0f}, up{0.0f, 1.0f, 0.0f};
+		float angSpeed = 0.25f;      ///< rad/s autour de up
+		float radSpeed = 0.0f;       ///< respiration du rayon (rad/s)
+		float radAmpRatio = 1.0f;
+		float betaAmp = glm::pi<float>() / 4.0f;   ///< inclinaison verticale (rad)
+		float betaSpeed = -0.0625f;
+	} travelling_;
+
+	/// glo.orbitCinema : prise plein écran sans interface.
+	struct Cinema {
+		bool active = false;
+		int framesBeforeStart = 0;   ///< laisse le plein écran s'installer avant la prise
+		bool savedFullFrame = false;
+		int windowX = 0, windowY = 0, windowW = 1600, windowH = 900;
+	} cinema_;
 
 	// Notification en bas de l'écran
 	std::string notification_;

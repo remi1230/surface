@@ -233,7 +233,8 @@ void App::importObjFile() {
 		glm::vec3 lo(1e30f), hi(-1e30f);
 		for (const glm::vec3& p : grid.positions) { lo = glm::min(lo, p); hi = glm::max(hi, p); }
 		const float sphere = 0.5f * glm::length(hi - lo);
-		camera_.target = 0.5f * (lo + hi);
+		importCenter_ = 0.5f * (lo + hi);
+		camera_.target = importCenter_;
 		camera_.radius = std::max(sphere / std::sin(camera_.fov * 0.5f), 0.1f);
 		notify("Maillage importé : " + *path + " (" + std::to_string(grid.stepsU + 1) + " × " + std::to_string(grid.stepsV + 1) + ")");
 	} catch (const std::exception& e) {

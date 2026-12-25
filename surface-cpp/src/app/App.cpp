@@ -275,6 +275,14 @@ void App::loadGeometryShader(int index, bool apply) {
 	if (apply) applyGeometryDocument(document, false);   // choisir un maillage l'applique (shaders-crud.js)
 }
 
+void App::recenterCamera() {
+	if (currentForm_ >= 0) camera_.viewOnAxis(forms_[size_t(currentForm_)].orient);
+	else camera_.reset();
+	// viewOnAxis garde la cible : on annule aussi les déplacements faits au clic droit, en visant
+	// le centre du maillage (sa translation, ou le centre du maillage importé).
+	camera_.target = surface_->importedMode() ? importCenter_ + params_.position : params_.position;
+}
+
 void App::useEquations() {
 	if (surface_->importedMode()) {
 		importedName_.clear();
@@ -374,7 +382,6 @@ void App::handleKeyShortcuts() {
 			convertUvToXy(params_, sceneMeta_.uvToXy);
 			equationsChanged();
 			break;
-		case '$': EquationTools::makeRandomSurface(params_, rng_); equationsChanged(); break;
 		case 'u': params_.stepsU = std::min(params_.stepsU * 2, 4096); params_.stepsV = std::min(params_.stepsV * 2, 4096); break;
 		case 'j': params_.stepsU = std::max(params_.stepsU / 2, 2); params_.stepsV = std::max(params_.stepsV / 2, 2); break;
 		case 'H': camera_.target = glm::vec3(0.0f); camera_.radius = 1e-4f; break;   // cameraOnPos(0, 0, 0)
@@ -540,7 +547,6 @@ void App::run() {
 			EquationTools::switchWritingType(params_, view_.longWriting);
 			actions.rebuildShader = true;
 		}
-		if (actions.randomSurface) { EquationTools::makeRandomSurface(params_, rng_); actions.rebuildShader = true; }
 		if (actions.resetEquations) { EquationTools::resetEquations(params_); actions.rebuildShader = true; }
 		if (actions.toggleRecording) {
 			if (recording) requestStopRecording();
@@ -565,10 +571,7 @@ void App::run() {
 		if (showGeometryEditor_) handleGeometryEditorActions(geometryEditor_.draw(geometryShaders_, geometryShaderIndex_, &showGeometryEditor_));
 		if (actions.selectedForm >= 0) selectForm(actions.selectedForm);
 		else if (actions.rebuildShader) surface_->rebuild(params_);
-		if (actions.resetCamera) {
-			if (currentForm_ >= 0) camera_.viewOnAxis(forms_[currentForm_].orient);
-			else camera_.reset();
-		}
+		if (actions.resetCamera) recenterCamera();
 
 		handleShortcuts();
 		handleKeyShortcuts();

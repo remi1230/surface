@@ -71,7 +71,7 @@ directement dans `~/Documents`.
 - **Repères** : grille graduée, axes et plans XY / XZ / YZ.
 - **Raccourcis du web** (hors champs de saisie et éditeurs) : `+`/`-` zoom, `7 8 4 5 0 1 6 9`
   pas de u et v, `;`/`,` écriture courte/longue, Espace ou F9 pause, F8/F10 temps ∓0,25,
-  `'` u/v ↔ X/Y, `$` surface aléatoire, `u`/`j` résolution ×2/÷2, `p` ouvrir une scène,
+  `'` u/v ↔ X/Y, `u`/`j` résolution ×2/÷2, `p` ouvrir une scène,
   Maj+B fil de fer, Maj+V recadrer, Maj+H caméra à l'origine, Maj+Q recopier X, Maj+L boucle
   vidéo, Alt+`+`/`-` vitesse de rotation.
 

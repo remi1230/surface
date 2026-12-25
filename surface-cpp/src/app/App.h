@@ -2,7 +2,6 @@
 
 #include <memory>
 #include <optional>
-#include <random>
 #include <string>
 #include <vector>
 
@@ -50,6 +49,8 @@ private:
 	void applyGeometryEditor();
 	void handleGeometryEditorActions(const ShaderEditorActions& actions);
 	void useEquations();
+	/// « Recadrer la caméra » : orientation de la forme et cible remise au centre du maillage.
+	void recenterCamera();
 	void renderScene(const glm::mat4& projection);
 	/// Raccourcis clavier de la version web (events.js), hors thèmes de couleurs.
 	void handleKeyShortcuts();
@@ -119,7 +120,7 @@ private:
 	std::unique_ptr<SurfaceMesh> surface_;
 	std::unique_ptr<SceneHelpers> helpers_;
 	struct ImFont* codeFont_ = nullptr;
-	std::mt19937 rng_{std::random_device{}()};
+	glm::vec3 importCenter_{0.0f};   ///< Centre de la boîte englobante du maillage importé
 
 	// Scène et historique
 	SceneMeta sceneMeta_;          ///< Dernière scène importée (clés inconnues conservées)

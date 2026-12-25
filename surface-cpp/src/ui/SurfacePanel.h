@@ -21,7 +21,6 @@ struct PanelActions {
 	bool toggleUvToXy = false;      ///< Bouton UV → XY
 	bool resetEquations = false;
 	bool toggleWriting = false;     ///< Écriture longue / courte
-	bool randomSurface = false;
 	bool openGeometryEditor = false;
 	bool useEquations = false;      ///< Quitter le maillage GLSL pour revenir aux équations
 };

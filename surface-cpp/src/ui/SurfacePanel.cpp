@@ -277,8 +277,6 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::SameLine();
 		if (ImGui::Button(view.longWriting ? "Écriture courte" : "Écriture longue")) actions.toggleWriting = true;
 		ImGui::SameLine();
-		if (ImGui::Button("Aléatoire")) actions.randomSurface = true;
-		ImGui::SameLine();
 		if (ImGui::Button("Tout effacer")) ImGui::OpenPopup("Effacer les équations ?");
 		if (ImGui::BeginPopupModal("Effacer les équations ?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
 			ImGui::TextUnformatted("Toutes les équations seront vidées (annulable avec Ctrl+Z).");

@@ -30,7 +30,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ViewState& view, const Pane
 	ImGui::Separator();
 
 	// ---------------- Forme ----------------
-	if (ImGui::CollapsingHeader("Forme", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (ImGui::CollapsingHeader("Forme##section", ImGuiTreeNodeFlags_DefaultOpen)) {
 		int coords = int(params.coordsType);
 		if (ImGui::Combo("Coordonnées", &coords, kCoordsLabels, IM_ARRAYSIZE(kCoordsLabels))) {
 			params.coordsType = CoordsType(coords);

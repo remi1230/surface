@@ -1,0 +1,89 @@
+#include "gl/ShaderProgram.h"
+
+#include <fstream>
+#include <sstream>
+#include <stdexcept>
+
+#include <glm/gtc/type_ptr.hpp>
+
+namespace {
+
+GLuint compileStage(GLenum type, const std::string& src, std::string& log) {
+	GLuint shader = glCreateShader(type);
+	const char* text = src.c_str();
+	glShaderSource(shader, 1, &text, nullptr);
+	glCompileShader(shader);
+
+	GLint ok = GL_FALSE;
+	glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+	if (!ok) {
+		GLint len = 0;
+		glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &len);
+		std::string info(len > 0 ? len : 1, '\0');
+		glGetShaderInfoLog(shader, len, nullptr, info.data());
+		log = (type == GL_VERTEX_SHADER ? "[vertex] " : "[fragment] ") + info;
+		glDeleteShader(shader);
+		return 0;
+	}
+	return shader;
+}
+
+} // namespace
+
+ShaderProgram::~ShaderProgram() {
+	if (program_) glDeleteProgram(program_);
+}
+
+bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragmentSrc) {
+	std::string log;
+	GLuint vs = compileStage(GL_VERTEX_SHADER, vertexSrc, log);
+	if (!vs) { lastError_ = log; return false; }
+	GLuint fs = compileStage(GL_FRAGMENT_SHADER, fragmentSrc, log);
+	if (!fs) { glDeleteShader(vs); lastError_ = log; return false; }
+
+	GLuint prog = glCreateProgram();
+	glAttachShader(prog, vs);
+	glAttachShader(prog, fs);
+	glLinkProgram(prog);
+	glDeleteShader(vs);
+	glDeleteShader(fs);
+
+	GLint ok = GL_FALSE;
+	glGetProgramiv(prog, GL_LINK_STATUS, &ok);
+	if (!ok) {
+		GLint len = 0;
+		glGetProgramiv(prog, GL_INFO_LOG_LENGTH, &len);
+		std::string info(len > 0 ? len : 1, '\0');
+		glGetProgramInfoLog(prog, len, nullptr, info.data());
+		lastError_ = "[link] " + info;
+		glDeleteProgram(prog);
+		return false;
+	}
+
+	if (program_) glDeleteProgram(program_);
+	program_ = prog;
+	locations_.clear();
+	lastError_.clear();
+	return true;
+}
+
+GLint ShaderProgram::location(const char* name) {
+	auto it = locations_.find(name);
+	if (it != locations_.end()) return it->second;
+	GLint loc = glGetUniformLocation(program_, name);
+	locations_.emplace(name, loc);
+	return loc;
+}
+
+void ShaderProgram::set(const char* name, float value) { glUniform1f(location(name), value); }
+void ShaderProgram::set(const char* name, int value) { glUniform1i(location(name), value); }
+void ShaderProgram::set(const char* name, const glm::vec3& value) { glUniform3fv(location(name), 1, glm::value_ptr(value)); }
+void ShaderProgram::set(const char* name, const glm::mat4& value) { glUniformMatrix4fv(location(name), 1, GL_FALSE, glm::value_ptr(value)); }
+
+std::string readTextFile(const std::string& path) {
+	std::ifstream in(path, std::ios::binary);
+	if (!in) throw std::runtime_error("Fichier introuvable : " + path);
+	std::ostringstream ss;
+	ss << in.rdbuf();
+	return ss.str();
+}

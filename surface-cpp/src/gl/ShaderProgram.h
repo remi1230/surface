@@ -1,0 +1,41 @@
+#pragma once
+
+#include <string>
+#include <unordered_map>
+
+#include <epoxy/gl.h>
+#include <glm/glm.hpp>
+
+/**
+ * Programme GLSL vertex + fragment. Une compilation ratée laisse le programme
+ * précédent en place : l'édition en direct d'une équation ne casse jamais l'affichage.
+ */
+class ShaderProgram {
+public:
+	ShaderProgram() = default;
+	~ShaderProgram();
+	ShaderProgram(const ShaderProgram&) = delete;
+	ShaderProgram& operator=(const ShaderProgram&) = delete;
+
+	/// Compile et lie ; en cas d'échec, `lastError()` contient le journal du pilote.
+	bool build(const std::string& vertexSrc, const std::string& fragmentSrc);
+
+	bool valid() const { return program_ != 0; }
+	const std::string& lastError() const { return lastError_; }
+	void use() const { glUseProgram(program_); }
+
+	void set(const char* name, float value);
+	void set(const char* name, int value);
+	void set(const char* name, const glm::vec3& value);
+	void set(const char* name, const glm::mat4& value);
+
+private:
+	GLint location(const char* name);
+
+	GLuint program_ = 0;
+	std::string lastError_;
+	std::unordered_map<std::string, GLint> locations_;
+};
+
+/// Lit un fichier texte entier ; lève std::runtime_error s'il est introuvable.
+std::string readTextFile(const std::string& path);

@@ -37,19 +37,50 @@ SurfaceMesh::~SurfaceMesh() {
 	if (vao_) glDeleteVertexArrays(1, &vao_);
 }
 
-bool SurfaceMesh::init(const SurfaceParams& params) {
+bool SurfaceMesh::loadTemplates() {
+	if (!footer_.empty()) return true;
 	try {
 		vertexTemplate_ = resolveIncludes(readTextFile(kShaderDir + "/surface.vert.glsl"));
-		fragmentSource_ = resolveIncludes(readTextFile(kShaderDir + "/surface.frag.glsl"));
+		fragmentTemplate_ = resolveIncludes(readTextFile(kShaderDir + "/surface.frag.glsl"));
+		// Le pied affiché dans l'éditeur, sans la ligne d'en-tête du fichier généré.
+		footer_ = readTextFile(kShaderDir + "/fragment_footer.glsl");
+		footer_ = footer_.substr(footer_.find('\n') + 1);
 	} catch (const std::exception& e) {
 		error_ = e.what();
+		footer_.clear();
 		return false;
 	}
+	return true;
+}
+
+bool SurfaceMesh::init(const SurfaceParams& params, const std::string& editorText) {
+	if (!loadTemplates()) return false;
 
 	// Le core profile exige un VAO lié pour dessiner, même sans attribut.
 	glGenVertexArrays(1, &vao_);
 	glGenBuffers(1, &ebo_);
-	return rebuild(params);
+	return setFragmentSource(params, editorText);
+}
+
+std::string SurfaceMesh::editorSourceFor(const std::string& entry) {
+	loadTemplates();
+	return buildEditorShaderSource(entry, footer_);
+}
+
+bool SurfaceMesh::setFragmentSource(const SurfaceParams& params, const std::string& editorText) {
+	EditorParts parts = extractEditorShaderParts(editorText);
+	if (!parts.ok) {
+		fragmentErrors_ = {{0, "Repères de l'éditeur introuvables : « vec3 col = meshBg; » ou « // __FOOTER_START__ » a été supprimé."}};
+		return false;
+	}
+	EditorParts previous = parts_;
+	parts_ = std::move(parts);
+	if (!rebuild(params)) {
+		// Le shader couleur fautif n'est pas retenu : l'ancien reste celui des recompilations.
+		if (!fragmentErrors_.empty()) parts_ = std::move(previous);
+		return false;
+	}
+	return true;
 }
 
 bool SurfaceMesh::rebuild(const SurfaceParams& params) {
@@ -57,12 +88,19 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	std::string vertexSrc = vertexTemplate_;
 	replaceFirst(vertexSrc, "//@POSITION_CODE@", positionCode_);
 
-	if (!program_.build(vertexSrc, fragmentSource_)) {
-		error_ = program_.lastError();
-		return false;
-	}
+	// Comme createFragmentShader : l'équation n'est exposée au code couleur que s'il
+	// l'utilise, avec repli sur des accesseurs neutres si elle ne compile pas dans cet étage.
+	bool ok = program_.build(vertexSrc, composeFragmentShader(fragmentTemplate_, parts_, positionCode_));
+	if (!ok && program_.failedStage() == ShaderProgram::Stage::Fragment && usesEquation(parts_.rawFuncs + parts_.rawBody))
+		ok = program_.build(vertexSrc, composeFragmentShader(fragmentTemplate_, parts_, ""));
+
 	error_.clear();
-	return true;
+	fragmentErrors_.clear();
+	if (ok) return true;
+
+	if (program_.failedStage() == ShaderProgram::Stage::Fragment) fragmentErrors_ = parseShaderLog(program_.failedLog());
+	else error_ = program_.lastError();
+	return false;
 }
 
 void SurfaceMesh::ensureIndexBuffer(int stepsU, int stepsV) {
@@ -92,7 +130,8 @@ void SurfaceMesh::ensureIndexBuffer(int stepsU, int stepsV) {
 	indexedStepsV_ = stepsV;
 }
 
-void SurfaceMesh::draw(const SurfaceParams& params, const ViewState& view, const OrbitCamera& camera, float aspect) {
+void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
+	const OrbitCamera& camera, float aspect) {
 	if (!program_.valid()) return;
 	ensureIndexBuffer(params.stepsU, params.stepsV);
 
@@ -105,15 +144,44 @@ void SurfaceMesh::draw(const SurfaceParams& params, const ViewState& view, const
 	program_.set("cameraPosition", camera.position());
 
 	program_.set("uMinU", -params.u);
+	program_.set("uMaxU", params.u);
 	program_.set("uMinV", -params.v);
+	program_.set("uMaxV", params.v);
 	program_.set("uStepU", 2.0f * params.u / float(params.stepsU));
 	program_.set("uStepV", 2.0f * params.v / float(params.stepsV));
-	program_.set("uStepsU", params.stepsU);
-	program_.set("uStepsV", params.stepsV);
+	program_.set("uStepsU", float(params.stepsU));
+	program_.set("uStepsV", float(params.stepsV));
 	for (int k = 0; k < 13; ++k) program_.set(kVarNames[k], params.vars[k]);
 	program_.set("t", view.t);
 	program_.set("eps", view.eps);
 	program_.set("uFirstPoint", view.firstPoint);
+
+	// Shader couleur : mêmes valeurs que updateAllUniforms (js/GPUShaderMesh.js).
+	program_.set("invcol", shading.invcol ? 1.0f : 0.0f);
+	program_.set("islight", shading.islight ? 1.0f : 0.0f);
+	program_.set("P", shading.P);
+	program_.set("Q", shading.Q);
+	program_.set("S", shading.S);
+	program_.set("T", shading.T);
+	program_.set("U", shading.U);
+	program_.set("opt1", shading.opt1 ? 1.0f : 0.0f);
+	program_.set("opt2", shading.opt2 ? 1.0f : 0.0f);
+	program_.set("opt3", shading.opt3 ? 1.0f : 0.0f);
+	program_.set("meshBg", shading.meshBg);
+	program_.set("meshFg", shading.meshFg);
+	program_.set("lampPosition", shading.lampPosition);
+	program_.set("lampIntensity", shading.lampIntensity);
+	program_.set("lampRadius", shading.lampRadius);
+	program_.set("lampSpecularIntensity", shading.lampSpecularIntensity);
+	program_.set("lampSpecularPower", shading.lampSpecularPower);
+	program_.set("colorContrast", shading.colorContrast);
+	program_.set("colorRotation", shading.colorRotation);
+	program_.set("backgroundColor", view.background);
+	program_.set("gridU", float(params.stepsU));
+	program_.set("gridV", float(params.stepsV));
+	program_.set("lineWidth", 1.0f);
+	program_.set("uvCoeff", params.uvCoeff);
+	program_.set("uvParamsCoeff", params.uvParamsCoeff);
 
 	glPolygonMode(GL_FRONT_AND_BACK, view.wireframe ? GL_LINE : GL_FILL);
 	glBindVertexArray(vao_);

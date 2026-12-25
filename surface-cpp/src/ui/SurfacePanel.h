@@ -6,11 +6,15 @@
 #include "core/Forms.h"
 #include "core/Params.h"
 
+class ShaderLibrary;
+
 /** Ce que le panneau demande à l'application après une image. */
 struct PanelActions {
 	bool rebuildShader = false;
 	bool resetCamera = false;
 	int selectedForm = -1;   ///< Indice dans le catalogue, -1 si aucune forme choisie
+	int selectedShader = -1; ///< Shader couleur choisi, -1 si inchangé
+	bool openShaderEditor = false;
 };
 
 /** Données affichées par le panneau, en lecture seule. */
@@ -19,6 +23,7 @@ struct PanelInfo {
 	int currentForm;
 	const std::string& shaderError;
 	const std::string& positionCode;
+	const ShaderLibrary& shaders;
 	float fps;
 };
 
@@ -26,4 +31,4 @@ struct PanelInfo {
  * Panneau principal provisoire : système de coordonnées, catalogue des formes,
  * équations en notation abrégée, domaine u/v, résolution, variables A..M, temps.
  */
-PanelActions drawSurfacePanel(SurfaceParams& params, ViewState& view, const PanelInfo& info);
+PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, ViewState& view, const PanelInfo& info);

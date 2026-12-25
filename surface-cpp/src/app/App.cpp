@@ -1,6 +1,7 @@
 #include "app/App.h"
 
 #include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <vector>
 
@@ -91,12 +92,72 @@ bool App::init() {
 		if (requested ? forms_[n].text == requested : forms_[n].start) { selectForm(n); break; }
 	}
 
+	// Shaders couleur : catalogue web + modifications de l'utilisateur.
+	try {
+		shaders_.load(std::string(SURFACE_DATA_DIR) + "/fragment_shaders.json", ShaderLibrary::defaultUserPath());
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "%s\n", e.what());
+	}
+	try {
+		// Onglet Référence : en-tête du gabarit (jusqu'aux utilitaires inclus) + utilitaires.
+		const std::string dir = SURFACE_SHADER_DIR;
+		std::string header = readTextFile(dir + "/surface.frag.glsl");
+		header = header.substr(0, header.find("#include \"fragment_utils.glsl\""));
+		editor_.setReference(header + readTextFile(dir + "/fragment_utils.glsl"));
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "%s\n", e.what());
+	}
+
+	// SURFACE_SHADER=<nom> choisit le shader couleur de départ (sinon le premier, comme le web).
+	if (const char* requestedShader = std::getenv("SURFACE_SHADER")) {
+		for (size_t i = 0; i < shaders_.size(); ++i) if (shaders_.name(i) == requestedShader) shading_.shaderIndex = int(i);
+	}
+
 	surface_ = std::make_unique<SurfaceMesh>();
-	if (!surface_->init(params_)) {
+	const std::string entry = shaders_.size() > 0 ? shaders_.entry(size_t(shading_.shaderIndex)) : "";
+	const std::string text = surface_->editorSourceFor(entry);
+	if (!surface_->init(params_, text)) {
 		std::fprintf(stderr, "Shader de surface : %s\n", surface_->error().c_str());
 		// On continue : le panneau affiche l'erreur et l'utilisateur peut corriger l'équation.
 	}
+	editor_.load(text);
+	editor_.setErrors(surface_->fragmentErrors());
+	showEditor_ = std::getenv("SURFACE_EDITOR") != nullptr;   // ouvre l'éditeur au démarrage
 	return true;
+}
+
+void App::selectShader(int index) {
+	if (index < 0 || size_t(index) >= shaders_.size()) return;
+	shading_.shaderIndex = index;
+	const std::string text = surface_->editorSourceFor(shaders_.entry(size_t(index)));
+	surface_->setFragmentSource(params_, text);
+	editor_.load(text);
+	editor_.setErrors(surface_->fragmentErrors());
+}
+
+void App::handleEditorActions(const ShaderEditorActions& actions) {
+	const size_t current = size_t(shading_.shaderIndex);
+	try {
+		if (actions.select >= 0) {
+			selectShader(actions.select);
+		} else if (actions.compile) {
+			// Comme Ctrl+S dans Monaco : on compile, et on n'enregistre que ce qui compile.
+			const bool ok = surface_->setFragmentSource(params_, editor_.text());
+			editor_.setErrors(surface_->fragmentErrors());
+			if (ok && surface_->currentEntry() != shaders_.entry(current)) shaders_.setEntry(current, surface_->currentEntry());
+		} else if (actions.revert) {
+			shaders_.revert(current);
+			selectShader(int(current));
+		} else if (actions.duplicate) {
+			selectShader(int(shaders_.duplicate(current)));
+		} else if (actions.remove) {
+			shaders_.remove(current);
+			selectShader(int(std::min(current, shaders_.size() - 1)));
+		}
+	} catch (const std::exception& e) {
+		// Échec d'écriture du fichier utilisateur : le shader reste appliqué, non enregistré.
+		std::fprintf(stderr, "Enregistrement des shaders : %s\n", e.what());
+	}
 }
 
 void App::selectForm(int index) {
@@ -150,8 +211,11 @@ void App::run() {
 		// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 
-		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), ImGui::GetIO().Framerate};
-		PanelActions actions = drawSurfacePanel(params_, view_, info);
+		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_, ImGui::GetIO().Framerate};
+		PanelActions actions = drawSurfacePanel(params_, shading_, view_, info);
+		if (actions.selectedShader >= 0) selectShader(actions.selectedShader);
+		if (actions.openShaderEditor) showEditor_ = true;
+		if (showEditor_) handleEditorActions(editor_.draw(shaders_, shading_.shaderIndex, &showEditor_));
 		if (actions.selectedForm >= 0) selectForm(actions.selectedForm);
 		else if (actions.rebuildShader) surface_->rebuild(params_);
 		if (actions.resetCamera) {
@@ -168,7 +232,7 @@ void App::run() {
 		glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 		if (fbw > 0 && fbh > 0)
-			surface_->draw(params_, view_, camera_, float(fbw) / float(fbh));
+			surface_->draw(params_, shading_, view_, camera_, float(fbw) / float(fbh));
 
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

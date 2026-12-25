@@ -12,7 +12,7 @@ uniform mat4 world;
 
 uniform float uMinU, uStepU;
 uniform float uMinV, uStepV;
-uniform int uStepsU, uStepsV;
+uniform float uStepsU, uStepsV;   // float, comme dans le shader couleur (même uniform)
 uniform float A, B, C, D, E, F, G, H, I, J, K, L, M;
 uniform float t;
 uniform float eps;
@@ -35,7 +35,7 @@ vec3 computePosition(float u, float v, float i, float j) {
 	float k = mod(i, 2.0) == 0.0 ? -1.0 : 1.0;
 	float p = mod(i, 2.0) == 0.0 ? -u : u;
 	float w = mod(j, 2.0) == 0.0 ? -v : v;
-	float n = i * (float(uStepsV) + 1.0) + j;
+	float n = i * (uStepsV + 1.0) + j;
 
 	vec3 outPos;
 
@@ -45,7 +45,7 @@ vec3 computePosition(float u, float v, float i, float j) {
 }
 
 void main() {
-	int row = uStepsV + 1;
+	int row = int(uStepsV) + 1;
 	float i = float(gl_VertexID / row);
 	float j = float(gl_VertexID % row);
 
@@ -68,6 +68,6 @@ void main() {
 	vWorldPosition = (world * vec4(pos, 1.0)).xyz;
 	vPosition = pos;
 	vNormal = normalize((world * vec4(normal, 0.0)).xyz);
-	vUV = vec2(i / float(uStepsU), j / float(uStepsV));
+	vUV = vec2(i / uStepsU, j / uStepsV);
 	vUVParams = vec2(u, v);
 }

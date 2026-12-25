@@ -23,7 +23,16 @@ cmake --build build -j
 Les shaders sont lus au lancement depuis `shaders/` : on peut les modifier sans recompiler.
 
 `SURFACE_CAPTURE=capture.ppm ./build/surface` enregistre la 60ᵉ image puis quitte (pour les vérifications).
-`SURFACE_FORM="Klein Bottle"` choisit la forme de départ.
+`SURFACE_FORM="Klein Bottle"` choisit la forme de départ, `SURFACE_SHADER="Marble"` le shader
+couleur, et `SURFACE_EDITOR=1` ouvre l'éditeur de shader au lancement.
+
+## Shaders couleur
+
+Les 226 shaders de la version web sont repris tels quels (`data/fragment_shaders.json`).
+« Éditer le shader... » ouvre l'éditeur GLSL : Ctrl+S compile, les erreurs sont marquées
+à leur ligne, et un shader qui compile est enregistré dans
+`~/.local/share/surface/fragment_shaders.json` (modifications et créations ; les originaux
+ne sont jamais réécrits, « Rétablir l'original » annule une modification).
 
 ## Tests
 
@@ -32,13 +41,16 @@ ctest --test-dir build --output-on-failure
 ```
 
 - `transpiler` : le transpileur C++ doit produire exactement la même sortie que le transpileur JS original.
-- `forms_compile` : chaque forme du catalogue doit compiler sur le GPU.
+- `forms_compile` : chaque forme et chacun des 226 shaders couleur doivent compiler sur le GPU,
+  et les erreurs doivent être signalées à la bonne ligne de l'éditeur.
+- `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés.
 
 ## Données reprises de la version web
 
 `tools/extract_web_data.mjs` (Node) extrait de `../js` les règles de notation abrégée
 (`src/core/TranspilerRules.inc`), la bibliothèque GLSL (`shaders/utils.glsl`), le catalogue
-des formes (`data/forms.json`) et les cas de test du transpileur. Après une modification
+des formes (`data/forms.json`), les shaders couleur et leurs utilitaires (`data/*_shaders.json`,
+`shaders/fragment_*.glsl`) et les cas de test du transpileur. Après une modification
 de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mjs`.
 
 ## Structure
@@ -59,7 +71,7 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 
 1. ✅ Squelette : fenêtre, ImGui, caméra orbitale, surface 100 % GPU
 2. ✅ Transpileur de la notation abrégée, 3 systèmes de coordonnées, 51 formes prédéfinies
-3. Shaders de couleur et éditeurs de code
+3. ✅ Shaders de couleur, éclairage, éditeur GLSL avec erreurs à la ligne
 4. Transformations, symétrisation, vagues, blender, couleurs
 5. Import/export JSON/OBJ/STL, historique, vidéo
 6. Reste de l'interface et raccourcis

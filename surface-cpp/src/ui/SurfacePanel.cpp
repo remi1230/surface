@@ -3,6 +3,8 @@
 #include <imgui.h>
 #include <imgui_stdlib.h>
 
+#include "core/ShaderLibrary.h"
+
 namespace {
 
 const char* kCoordsLabels[] = {"Cartésien", "Sphérique", "Cylindrique"};
@@ -21,7 +23,7 @@ EquationLabels equationLabels(CoordsType type) {
 
 } // namespace
 
-PanelActions drawSurfacePanel(SurfaceParams& params, ViewState& view, const PanelInfo& info) {
+PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, ViewState& view, const PanelInfo& info) {
 	PanelActions actions;
 
 	ImGui::Begin("Surface");
@@ -92,6 +94,55 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ViewState& view, const Pane
 	if (ImGui::CollapsingHeader("Variables A-M")) {
 		for (int k = 0; k < 13; ++k)
 			ImGui::DragFloat(kVarLabels[k], &params.vars[k], 0.01f);
+	}
+
+	// ---------------- Couleur ----------------
+	if (ImGui::CollapsingHeader("Couleur", ImGuiTreeNodeFlags_DefaultOpen)) {
+		const int count = int(info.shaders.size());
+		const int current = shading.shaderIndex;
+		if (ImGui::ArrowButton("##prev", ImGuiDir_Left) && count > 0) actions.selectedShader = (current + count - 1) % count;
+		ImGui::SameLine();
+		if (ImGui::ArrowButton("##next", ImGuiDir_Right) && count > 0) actions.selectedShader = (current + 1) % count;
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - 2.0f * ImGui::GetFrameHeightWithSpacing());
+		const char* preview = (current >= 0 && current < count) ? info.shaders.name(size_t(current)).c_str() : "-";
+		if (ImGui::BeginCombo("Shader", preview, ImGuiComboFlags_HeightLarge)) {
+			for (int n = 0; n < count; ++n) {
+				ImGui::PushID(n);
+				std::string name = info.shaders.name(size_t(n)) + (info.shaders.isModified(size_t(n)) ? " *" : "");
+				if (ImGui::Selectable(name.c_str(), n == current)) actions.selectedShader = n;
+				ImGui::PopID();
+			}
+			ImGui::EndCombo();
+		}
+		if (ImGui::Button("Éditer le shader...")) actions.openShaderEditor = true;
+
+		ImGui::ColorEdit3("Maillage", &shading.meshBg.x);
+		ImGui::ColorEdit3("Lignes", &shading.meshFg.x);
+		ImGui::Checkbox("Inverser", &shading.invcol);
+		ImGui::SameLine();
+		ImGui::Checkbox("opt1", &shading.opt1);
+		ImGui::SameLine();
+		ImGui::Checkbox("opt2", &shading.opt2);
+		ImGui::SameLine();
+		ImGui::Checkbox("opt3", &shading.opt3);
+		ImGui::SliderFloat("Contraste", &shading.colorContrast, 0.0f, 4.0f);
+		ImGui::SliderFloat("Teinte", &shading.colorRotation, 0.0f, 360.0f, "%.0f°");
+		ImGui::DragFloat("P", &shading.P, 0.25f);
+		ImGui::DragFloat("Q", &shading.Q, 0.25f);
+		ImGui::DragFloat("S", &shading.S, 0.05f);
+		ImGui::DragFloat("T", &shading.T, 0.05f);
+		ImGui::DragFloat("U", &shading.U, 0.01f);
+	}
+
+	// ---------------- Lumière ----------------
+	if (ImGui::CollapsingHeader("Lumière")) {
+		ImGui::Checkbox("Lampe", &shading.islight);
+		ImGui::DragFloat3("Position", &shading.lampPosition.x, 0.1f);
+		ImGui::DragFloat("Intensité", &shading.lampIntensity, 0.5f, 0.0f, 1000.0f);
+		ImGui::DragFloat("Rayon", &shading.lampRadius, 0.5f, 0.0f, 1000.0f);
+		ImGui::DragFloat("Spéculaire", &shading.lampSpecularIntensity, 0.05f, 0.0f, 50.0f);
+		ImGui::DragFloat("Brillance", &shading.lampSpecularPower, 0.05f, 0.0f, 256.0f);
 	}
 
 	// ---------------- Temps et affichage ----------------

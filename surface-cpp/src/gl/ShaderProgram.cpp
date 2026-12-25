@@ -21,7 +21,7 @@ GLuint compileStage(GLenum type, const std::string& src, std::string& log) {
 		glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &len);
 		std::string info(len > 0 ? len : 1, '\0');
 		glGetShaderInfoLog(shader, len, nullptr, info.data());
-		log = (type == GL_VERTEX_SHADER ? "[vertex] " : "[fragment] ") + info;
+		log = info;
 		glDeleteShader(shader);
 		return 0;
 	}
@@ -36,10 +36,17 @@ ShaderProgram::~ShaderProgram() {
 
 bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragmentSrc) {
 	std::string log;
+	auto fail = [&](Stage stage, const char* prefix, const std::string& info) {
+		failedStage_ = stage;
+		failedLog_ = info;
+		lastError_ = prefix + info;
+		return false;
+	};
+
 	GLuint vs = compileStage(GL_VERTEX_SHADER, vertexSrc, log);
-	if (!vs) { lastError_ = log; return false; }
+	if (!vs) return fail(Stage::Vertex, "[vertex] ", log);
 	GLuint fs = compileStage(GL_FRAGMENT_SHADER, fragmentSrc, log);
-	if (!fs) { glDeleteShader(vs); lastError_ = log; return false; }
+	if (!fs) { glDeleteShader(vs); return fail(Stage::Fragment, "[fragment] ", log); }
 
 	GLuint prog = glCreateProgram();
 	glAttachShader(prog, vs);
@@ -55,15 +62,16 @@ bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragm
 		glGetProgramiv(prog, GL_INFO_LOG_LENGTH, &len);
 		std::string info(len > 0 ? len : 1, '\0');
 		glGetProgramInfoLog(prog, len, nullptr, info.data());
-		lastError_ = "[link] " + info;
 		glDeleteProgram(prog);
-		return false;
+		return fail(Stage::Link, "[link] ", info);
 	}
 
 	if (program_) glDeleteProgram(program_);
 	program_ = prog;
 	locations_.clear();
 	lastError_.clear();
+	failedStage_ = Stage::None;
+	failedLog_.clear();
 	return true;
 }
 
@@ -77,6 +85,7 @@ GLint ShaderProgram::location(const char* name) {
 
 void ShaderProgram::set(const char* name, float value) { glUniform1f(location(name), value); }
 void ShaderProgram::set(const char* name, int value) { glUniform1i(location(name), value); }
+void ShaderProgram::set(const char* name, const glm::vec2& value) { glUniform2fv(location(name), 1, glm::value_ptr(value)); }
 void ShaderProgram::set(const char* name, const glm::vec3& value) { glUniform3fv(location(name), 1, glm::value_ptr(value)); }
 void ShaderProgram::set(const char* name, const glm::mat4& value) { glUniformMatrix4fv(location(name), 1, GL_FALSE, glm::value_ptr(value)); }
 

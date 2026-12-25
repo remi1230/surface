@@ -4,6 +4,10 @@
 //   - shaders/utils.glsl            : la bibliothèque GLSL de getUtilityFunctionsGLSL (js/GPUShaderMesh.js)
 //   - data/forms.json               : le catalogue des surfaces `formsToselect` (js/forms.js)
 //   - tests/transpiler_cases.json   : sorties du transpileur JS original, référence des tests C++
+//   - data/fragment_shaders.json    : les shaders de couleur `fragmentShaders` (js/shaders-frags.js)
+//   - data/normal_shaders.json      : les shaders de déformation `normalShaders`
+//   - shaders/fragment_utils.glsl   : prototypes de l'équation + getFragmentUtilsGLSL
+//   - shaders/fragment_footer.glsl  : fragmentShaderFooter (inversion, teinte, contraste, éclairage)
 //
 // Usage : node tools/extract_web_data.mjs   (depuis surface-cpp/)
 
@@ -105,4 +109,31 @@ for (const s of ['2cucv', 'cu', '2u', 'u**2', 'u***2', '(u+v)***(1/3)', 'u²+v³
 
 const cases = [...inputs].map((input) => ({ input, glsl: sandbox.computer.transformExpressionToGLSL(input) }));
 write('tests/transpiler_cases.json', JSON.stringify(cases, null, '\t') + '\n');
+// ---------------------------------------------------------------- shaders de couleur
+const fragCtx = {
+	glo: { numShaderSelect: 0, numNormalShaderSelect: 0, numShaderMove: function* () {} },
+};
+vm.runInNewContext(read('js/shaders-frags.js') + `
+this.__out = {
+	fragmentShaders, normalShaders, fragmentShaderFooter,
+	prototypes: getEquationPrototypesGLSL(), utils: getFragmentUtilsGLSL(),
+	split: splitShaderUserFunctions,
+};`, fragCtx);
+const frag = fragCtx.__out;
+
+// Même règle que ShaderCRUD.getShaderName (js/shaders-crud.js) : premier commentaire `//` du corps.
+const shaderName = (entry, index) => {
+	const m = frag.split(entry).body.trim().match(/\/\/\s*(.+)/);
+	return m && m[1] ? m[1].trim() : `Shader ${index}`;
+};
+write('data/fragment_shaders.json', JSON.stringify(
+	frag.fragmentShaders.map((entry, i) => ({ name: shaderName(entry, i), entry })), null, '\t') + '\n');
+write('data/normal_shaders.json', JSON.stringify(
+	frag.normalShaders.map((entry, i) => ({ name: shaderName(entry, i), entry })), null, '\t') + '\n');
+
+const generated = '// Généré par tools/extract_web_data.mjs depuis js/shaders-frags.js — ne pas éditer à la main.\n';
+write('shaders/fragment_utils.glsl', generated + frag.prototypes + frag.utils);
+write('shaders/fragment_footer.glsl', generated + frag.fragmentShaderFooter);
+console.log(`${frag.fragmentShaders.length} shaders de couleur, ${frag.normalShaders.length} shaders de déformation`);
+
 console.log(`${regs.length} règles, ${formsCtx.__forms.length} formes, ${cases.length} cas de test`);

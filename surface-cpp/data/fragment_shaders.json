@@ -1,0 +1,906 @@
+[
+	{
+		"name": "Default",
+		"entry": "\n   //Default\n    float coeffLine = S/3.0;\n\n\t// Grid\n\tfloat gu = fract(vUV.x * P * uvCoeff.x);\n\tfloat gv = fract(vUV.y * Q * uvCoeff.y);\n\n\tfloat edgeU = 1.0 - (lineWidth * coeffLine * ((S-2.0)/6.0)) / P;\n    float edgeV = 1.0 - (lineWidth * coeffLine * ((S-2.0)/6.0)) / Q;\n    float fw = fwidth(vUV.x * P); // width of one pixel in UV space\n    float fh = fwidth(vUV.y * Q);\n    float lineU = smoothstep(edgeU - fw, edgeU + fw, gu);\n    float lineV = smoothstep(edgeV - fh, edgeV + fh, gv);\n    float line = min(lineU + lineV, 1.0);\n\n\tcol = mix(col, meshFg, min(line, 1.0));  \n"
+	},
+	{
+		"name": "Drawing",
+		"entry": "   \n    //Drawing\n    vec3 p = 1. + abs(npos()*PI);\n\n    float pm = acosh(p.x) * acosh(p.y) * acosh(p.z);\n\n    col *= la(.25*pm-E*col);\n    col -= cos(col*8.);\n    \n\n    col += .125-tube(col*p, PI/4.);\n    col += .125*rainbop(length(p/PI), p*col*2.);\n    col /= 1.+ .0625*edge(col, PI/10.);\n\n"
+	},
+	{
+		"name": "Simple lines",
+		"entry": "   \n    //Simple lines\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    float modVal = floor((u+v+t)*3.5);\n\n    bool test = mod(modVal, 2.) == 0.;\n\n    col = test ? v3(0.) : v3(1.);\n\n"
+	},
+	{
+		"name": "Simple lines II",
+		"entry": "   \n    //Simple lines II\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    float t = t/6.;\n\n    float nb = 3.5;\n\n    float modVal  = floor((u+v+t)*nb);\n    float modVal2 = floor((-u+v+t)*nb);\n\n    bool test  = mod(modVal,  2.) == 0.;\n    bool test2 = mod(modVal2, 2.) == 0.;\n\n    col = test ? v3(0.) : v3(1.);\n    vec3 col2 = test2 ? v3(0.) : v3(1.);\n\n    col = col - col2;\n\n"
+	},
+	{
+		"name": "brushMaker",
+		"entry": "   \n    //brushMaker\n    col = E*vec3(2./3., 1./6., 1./4.);\n    float n = 8.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0  = ((npos()) * nb);\n\n    vec3 p = abs(p0);\n\n    vec3 paint = col;\n\n    paint = brushMaker(col, p0*os(p*.5+t/3.), 1., 17./12., col, .2, 0., 10., 1.0667, 1e-2);\n\n    col = paint;\n\n"
+	},
+	{
+		"name": "licq-nice",
+		"entry": "   \n    //licq-nice\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    col = liqc(p + baseColor(os(p*3.)*p*3.+t/6.)+.1, 0.);\n\n"
+	},
+	{
+		"name": "licq-new",
+		"entry": "   \n    //licq-new\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    p = wrot(p, 0., 4./5., PI);\n    vec3 p2 = wrotTri(p0, 0., 1., PI);\n\n    col = v3(hc(p*6.+t/3.));\n\n    col = liq(col, t/6., 2.);\n    col *= absp(col / absp(noise_perlin(p2*8. + t)), -W/2.);\n\n"
+	},
+	{
+		"name": "licq-nice II",
+		"entry": "   \n    //licq-nice II\n    float n = 1.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    p = wrot(p, 0., W, PI, 7./12., -1., 1.);\n\n    vec3 val = p*8. + t/3.;\n    \n    col = vec3(\n        o(vec3(o(val), m(val), os(val)))\n    );\n\n    col = liqc(col*p*5./12., 0.);\n\n"
+	},
+	{
+		"name": "licq-vor-tube",
+		"entry": "   \n    //licq-vor-tube\n    float n = 1.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    p = wrot(p, t/64., W, PI, 7./12., -2., 2./3.);\n\n    float vor = voronoiPos(p*32., 0.);\n\n    col = v3(0.);\n    col.x = liqc(p, 2./3.).x;\n    col.y = ccol(col).x / 6.;\n\n    col /= 1./6. + tube(col, vor);\n\n"
+	},
+	{
+		"name": "licq-vor-tube II",
+		"entry": "   \n    //licq-vor-tube II\n    float n = 1.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    p = wrot(p, t/64., W, PI, 7./12., -2., 2./3.);\n\n    float vor = voronoiPos(p*16., 1.) / E;\n\n    col = v3(m(p*p*8.+t*.5));\n\n    col /= 1./6. + tube(col, vor);\n\n    col += .2*liq(p*vor, t*W, 2., 2.);\n\n"
+	},
+	{
+		"name": "licq-wrot",
+		"entry": "   \n    //licq-wrot\n    float n = W/4.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    vec3 p1 = wrot(p, c(p*12.-t/6.), t/256., 8., PI, 0., -1., 1.);\n    vec3 p2 = wrot(p, v3(0.), t/256., 12., PI, 0., -1., 1.);\n    vec3 p3 = wrot(p, v3(0.), t/256., 24., PI+t, 0., -1., 1.);\n    \n    vec3 vcol1 = vec3(o(p1*8.-t/6.));\n    vec3 vcol2 = vec3(os(p1*8.-t/6.));\n\n    col = min(vcol1, vcol2);\n\n    col += .41667*liq(p1*col, t/3., 3., 3.);\n    col -= .41667*liq(p3*col, t/3., 3., 3.);\n\n"
+	},
+	{
+		"name": "licq-wrot-Art",
+		"entry": "   \n    //licq-wrot-Art\n    float n = W/4.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    vec3 p1 = wrot(p, c(p*12.-t/6.), t/256., 8., PI, 0., -1., 1.);\n    vec3 p2 = wrot(p, v3(0.), t/256., 12., PI, 0., -1., 1.);\n    vec3 p3 = wrot(p, v3(c(p*128.+t)), t/256., 24., PI+t, 0., -1., 1.);\n    \n    vec3 vcol1 = vec3(o(p1*8.-t/6.));\n    vec3 vcol2 = vec3(os(p1*8.-t/6.));\n\n    col = 2./3.*min(vcol1, vcol2);\n\n    col += .41667*liq(p1*col, t/3., 3., 3.);\n    col -= .41667*liq(p3*col, t/3., 5., 3.);\n\n    col = smoothstep(.5, -E, col);\n\n    col += 3./4.*min(vcol1, vcol2);\n\n"
+	},
+	{
+		"name": "Wrot deco",
+		"entry": "   \n    //Wrot deco\n    float n = 1.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    p *= rotAxis(v3(1.), PI);\n\n    vec3 p1  = p;\n    vec3 p2  = p;\n\n    float sp1 = 1./16.;\n    float sp2 = 4.;\n\n    p1 = wrot(p, v3(p*abs(c(p*8.))), t/128., 3., PI, .0, -sp2*Ts(sp1), sp2*Ts(sp1));\n    p2 = wrotTri(p, v3(p), -t/96., 1., PI);\n\n    p2 *= rotAxis(v3(1.), PI);\n\n    vec3 vcol = v3(m(max(p1,p2)*12. + t)\n    );\n\n    col = vcol;\n\n    col /= absp(liq(p1*col, 6.12, 5., 2.), 1./6.);\n    col -= .25*(liq(p2*vcol, 6.12, 5., 2.));\n\n"
+	},
+	{
+		"name": "Wrot deco II",
+		"entry": "   \n    //Wrot deco II\n    float n = 1.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    p *= rotAxis(v3(1.), PI);\n\n    vec3 p1  = p;\n    vec3 p2  = p;\n\n    p1 = wrot(p, v3(p*abs(c(p*8.))), t/128., 3., PI, .0, 0., 0.);\n    p2 = wrotTri(p, v3(p), -t/96., 1., PI);\n\n    p2 *= rotAxis(v3(1.), PI);\n\n    vec3 vcol = v3(m(max(p1,p1)*12. + t)\n    );\n\n    col = vcol;\n\n    col /= absp(liq(p1*col, 6.12, 5., 2.), 1./6.);\n    col -= .25*(liq(p2*vcol, 6.12, 5., 2.));\n\n    col = min(col, m(col*2./3.));\n\n    col = clamp(col, -2./3., 2./3.);\n\n"
+	},
+	{
+		"name": "Wrot deco III",
+		"entry": "   \n    //Wrot deco III\n    float n = 1.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n\n    p *= rotAxis(v3(1.), PI);\n\n    vec3 p1  = p;\n    vec3 p2  = p;\n\n    p1 = wrot(p, v3(p*abs(c(p*8.))), t/128., 3., PI, .0, 0., 0.);\n    p2 = wrotTri(p, v3(p), -t/96., 1., PI);\n\n    p2 *= rotAxis(v3(1.), PI);\n\n    vec3 vcol = v3(m(max(p1,p1)*12. + t)\n    );\n\n    col = vcol;\n\n    col /= absp(liq(p1*col, 6.12, 5., 2.), 1./6.);\n    col -= .25*(liq(p2*vcol, 6.12, 5., 2.));\n\n"
+	},
+	{
+		"name": "Marble",
+		"entry": "   \n    //Marble\n    float n = 1.;\n    float nb = opt1 == 0. ? n : n*.5;\n    vec3 p0  = npos() * nb;\n    vec3 p   = abs(p0);\n    vec3 p1  = p;\n    vec3 p2  = p;\n\n    p1 = wrotTri(p, p*c(p*3. - t/12.), t/128., 2., PI);\n    p2 = wrotTri(p, p*c(p*3. - t/12.), t/128., 8., PI);\n\n    vec3 vcol = v3(2./3.*os(min(p1*2., p1*24.)));\n\n    col = vcol;\n\n    col *= 1. + absp(liq(p2*col, 6.12, 5., 2.), 1./6.);\n    col -= .25*(liq(p2*vcol, 6.12, 5., 2.));\n    \n\n"
+	},
+	{
+		"name": "mwmi",
+		"entry": "   \n    //mwmi\n    float nb = 1.;\n    vec3 p0 = npos() * nb * (opt1 == 0. ? .5 : .25); \n    vec3 p  = abs(p0);\n\n    p = go(p, .25*ol(p), 1./3.);\n\n    float val1 = mwmi(p*8., 3., 1./16., t/2.);\n    float val2 = E*mwmi(p*12., 3., 1./16., t);\n    float val  = (val1 * val2); \n\n    col = vec3(1.);\n    col *= val;\n\n    col *= liqc(col*p, 0.);\n\n    col = normalize(col);\n\n"
+	},
+	{
+		"name": "Static",
+		"entry": "   \n    //Static\n    float nb = 1.;\n    vec3 p0 = npos() * nb * (opt1 == 0. ? .5 : .25); \n    vec3 p  = abs(p0);\n\n    p = wrot(p, 0., 1., PI);\n\n    col *= ml(p*3., 0., 0.);\n\n    col = 2./3.-liqc(col/absp(p, 1./3.), 0.);\n\n    col += la(col) / 36.;\n    col += ea(col) / 6.;\n\n"
+	},
+	{
+		"name": "Static II",
+		"entry": "   \n    //Static II\n    float nb = 1.;\n    vec3 p0  = npos() * nb * (opt1 == 0. ? .5 : .25); \n    vec3 p   = abs(p0);\n\n    \n    vec3 pw = wrot(p, 0., 3., PI);\n    vec3 ps = wrotSin(p, 0., 4., PI);\n    vec3 pt = wrotTri(p, 0., 3., PI);\n\n    vec3 pm = max(ps, pt);\n    float mpm = maxv(pm);\n\n    col = vec3(os(p*mpm*24.+t/9.));\n\n    col *= 1./E + liq(inkAbsorb(col, p, 1./6.), -4./3.);\n\n"
+	},
+	{
+		"name": "Static III",
+		"entry": "   \n    //Static III\n    float nb = 1.;\n    vec3 p0  = npos() * nb * (opt1 == 0. ? .5 : .25); \n    vec3 p   = abs(p0*.888);\n\n    vec3 pw  = wrotSin(p, 0., 2.*os(p*2.+t/32.), PI);\n    vec3 pw2 = wrotSin(p, 0., 3., PI);\n\n    vec3 pww = min(pw, pw2);\n\n    col = vec3(oe(pww*5., 2., 0.));\n\n    col += liq(inkAbsorb(col, col, .5), -E) / 3.;\n\n    col = 1. - abs(col);\n\n"
+	},
+	{
+		"name": "alive",
+		"entry": "   \n    //alive\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    float val = os(p*3.+t/6.);\n\n    col = liqc(5./3. * (p + baseColor(val*p*3.+t/6.)), 0.);\n\n"
+	},
+	{
+		"name": "alive II",
+		"entry": "   \n    //alive II\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    float val = o(p*6., 1., -t/9.);\n\n    col = vec3(.5);\n    col = liqc((p * baseColor(1.*val*p*1.+t/9.)), .1/o(p*.5));\n\n    col /= absp(la(os(col*p*32.+t/9.)), .5);\n\n"
+	},
+	{
+		"name": "Planet",
+		"entry": "   \n    //Planet\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    vec3 v1 = vec3(inkAbsorb(E+p0*W*col, col*1./8., 1./8.));\n    vec3 v2 = vec3(inkBleed(64.+p0*PI*col, 1./8., 1./8.));\n\n    col = liqc(v1*v2, 1./8.);\n\n"
+	},
+	{
+		"name": "Planet II",
+		"entry": "   \n    //Planet II\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    vec3 v1 = vec3(inkAbsorb(2.*E+p0*W*col, col*.666e2, 1./12.));\n    vec3 v2 = vec3(inkBleed(p0*4.*col, 1./8., 3.));\n\n    col = liqc(v1*v2*vortex(.25*liqc(p0*col, -1./9.), 0., 0., 0., 0.), 1./6.);\n"
+	},
+	{
+		"name": "Planet III",
+		"entry": "   \n    //Planet III\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    vec3 v1 = vec3(inkAbsorb(2.*E+p0*W*col, col*.666e2, 1./12.));\n    vec3 v2 = vec3(inkBleed(p0*4.*col, 1./8., 3.));\n\n    col = liqc(v1*v2*vortex(.25*liqc(p0*col, -1./9.), 0., 0., 0., 0.), 1./6.);\n"
+	},
+	{
+		"name": "Planet liqc(liqc)",
+		"entry": "   \n    //Planet liqc(liqc)\n    float nb = 1.;\n    vec3 p = npos() * nb * (opt1 == 0. ? 1. : .5);\n\n    col = liqc(liqc(p, .1+m(p)*.001) / 6., 0.);\n\n    col *= col*m3(col);\n"
+	},
+	{
+		"name": "Simple wrot",
+		"entry": "   \n    //Simple wrot\n    float nb = 1.;\n    vec3 p0 = npos() * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    vec3 pw = wrot(p, 0., 1., PI);\n\n    col = vec3(m((pw)*8.));\n    col = max(col, 20.*m((pw)*12.));\n\n    if(length(col) > .6667){ col *=  vec3(1.125); }\n"
+	},
+	{
+		"name": "Simple wrot II",
+		"entry": "   \n    //Simple wrot II\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n\n    vec3 p = abs(p0);\n    \n    col = v3(.5);\n\n    p = wrot(p, 0., 1./3., PI);\n    col = min(col, mon(col*p, 24., 48.));\n\n    col += .25*liq(col*p, 0., 2., 2.);\n"
+	},
+	{
+		"name": "wrot",
+		"entry": "   \n    //wrot\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n\n    vec3 p = abs(p0);\n    \n    col = v3(.5);\n\n    p = wrot(p, 0., 1./3., PI, .2, -4., 1.);\n    col = min(col, mon(col*p, 24., 48.));\n\n    col += .25*liq(col*p, 0., 2., 2.);\n"
+	},
+	{
+		"name": "Max & time",
+		"entry": "   \n    //Max & time\n    float nb = 1.;\n    vec3 p0 = npos() * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    vec3 pw = wrot(p, 0., 1., PI);\n    col = max(liqc(v3(m((pw)*2.-t/8.))), liqc(v3(m((pw)*2.-t/24.))));\n\n    col = 1. - abs(col);\n"
+	},
+	{
+		"name": "VM",
+		"entry": "   \n    //VM\n    col = E*vec3(2./3., 1./6., 1./4.);\n    float n = 8.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0  = ((npos()) * nb);\n\n    vec3 p = abs(p0);\n\n    col *= vm(p, p*o(p));\n\n"
+	},
+	{
+		"name": "Strange flower",
+		"entry": "   \n    //Strange flower\n    col = E*vec3(2./3., 1./6., 1./4.);\n    float n = 7.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0  = ((npos()) * nb);\n\n    vec3 p = abs(p0);\n\n    p = wrotSin(p, -t/64., 1./18., PI);\n\n    p = min(v3(me(p*5./12., 1., t/64.)), .5*m(p+t));\n\n    col = inkAbsorb(p, p, 0.125);\n\n    col -= 8.*normalize(col);\n\n    col = .5*liq(col, 1., 3.);\n    col -= .5*tube(col, .25);\n\n    col += la(col, 1.);\n\n    col = hueRotateYIQ(col, radians(96.*ol(p*.25)));\n\n"
+	},
+	{
+		"name": "FBM 3D Base",
+		"entry": "   \n    //FBM 3D Base\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n\n    p0 = (normalize(vWorldPosition));\n\n    vec3 p = abs(p0);\n\n    col /= la(o(36.*p*fbm(p0+t/64.)));\n\n\n    col = abs(col);\n\n"
+	},
+	{
+		"name": "PN Base",
+		"entry": "   \n    //PN Base\n    float nb = 1.;\n    vec3 p0 = npos(-1.) * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    vec3 n  = abs(vNormal);\n    vec3 pn = p*n;\n\n    float val1 = o(oi(pn+t/16., 4., 2.)*9.);\n    float val2 = m(mi(pn+t/16., 4., 2.)*9.);\n\n    float val = max(val2, val2);\n\n    col = vec3(.5);\n\n    col *= val;\n\n"
+	},
+	{
+		"name": "PN Ink",
+		"entry": "   \n    //PN Ink\n    float nb = 1.;\n    vec3 p0 = npos(-1.) * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    vec3 n  = abs(vNormal);\n    vec3 pn = p*n;\n\n    float val1 = o(oi(pn+t/16., 4., 2.)*9.);\n    float val2 = m(mi(pn-t/16., 4., 2.)*9.);\n\n    float val = max(val2, val2);\n\n    col = vec3(.5);\n\n    col *= val;\n\n    col /= inkBleed(p, 12., 12.);\n    col /= inkPigment(.5);\n    col *= inkPigment(val*.5);\n\n"
+	},
+	{
+		"name": "PN Ink Color",
+		"entry": "   \n    //PN Ink Color\n    float nb = 1.;\n    vec3 p0 = npos(-1.) * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    vec3 n  = abs(vNormal);\n    vec3 pn = p*n;\n\n    float val1 = o(.5*oi(pn-t/16., 4., 2.)*9.);\n    float val2 = m(.5*oi(pn+t/16., 4., 2.)*9.);\n\n    float val = val1*absp(val2, 1./6.);\n\n    col = vec3(.5);\n\n    col *= val;\n\n    col /= inkBleed(p, 128., 12.);\n    col /= inkPigment(.5);\n    col -= inkAbsorb(p/val, col, 1.)/3.;\n\n"
+	},
+	{
+		"name": "PN Chenese Ink",
+		"entry": "   \n    //PN Chenese Ink\n    float nb = 1.;\n    vec3 p0 = npos(-1.) * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    vec3 n  = abs(vNormal);\n    vec3 pn = p*n;\n\n    float val1 = ms(.5*msi(pn-t/16., 4., 2.)*9.);\n    float val2 = os(.5*osi(pn-t/16., 4., 2.)*9.);\n\n    float val = val1*absp(val2, 1./6.);\n\n    col = vec3(.5);\n\n    col += val;\n\n    col /= inkBleed(p, 64., 12.);\n    col /= inkPigment(val);\n\n    col /= ea(col);\n\n    if(length(col) > 1.){ col.x *= Z; }\n\n"
+	},
+	{
+		"name": "Sky",
+		"entry": "   \n    //Sky\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n\n    p0 = (normalize(vWorldPosition));\n\n    vec3 p = abs(p0);\n\n    col = fbmLiquidEffect(p0);\n\n\n    col = abs(col);\n\n"
+	},
+	{
+		"name": "Chenese ink",
+		"entry": "   \n    //Chenese ink\n    float nb = 1.;\n\n    vec3 p0 = nb * (opt1 == 0. ? (normalize(vWorldPosition)) : vWorldPosition * .5);\n\n    vec3 p = abs(p0);\n\n    float val1 = o(p*8.+t/3.);\n    float val2 = o(p*7.7725+t/3.);\n\n    vec3 c1 = fbmLiquidEffect(p + val1);\n    vec3 c2 = fbmLiquidEffect(p + val2);\n\n    col = vec3(c1/c2);\n    col *= min(m(c1), m(c2));\n    col += max(m(c1), m(c2));\n\n"
+	},
+	{
+		"name": "Chenese ink II",
+		"entry": "   \n    //Chenese ink II\n    float nb = 1.;\n\n    vec3 p0 = nb * (opt1 == 0. ? (normalize(vWorldPosition)) : vWorldPosition * .5);\n\n    vec3 p = abs(p0);\n\n    float val = os(8.*p+t/32.);\n\n    float val1 = o(p+.125*val, 8., t/3.);\n    float val2 = o(p+.125*val, 7.7725, t/3.);\n\n    vec3 c1 = fbmLiquidEffect(p + val1);\n    vec3 c2 = fbmLiquidEffect(p + val2);\n\n    col = vec3(c1/c2);\n    col *= min(m(c1), m(c2));\n    col += 1./3.*max(m(c1), m(c2));\n\n"
+	},
+	{
+		"name": "Chenese ink III",
+		"entry": "   \n    //Chenese ink III\n    float nb = 1.;\n\n    vec3 p0 = nb * (opt1 == 0. ? (normalize(vWorldPosition)) : vWorldPosition * .5);\n\n    vec3 p = abs(p0);\n\n    float val = os(p*2.+t/64.);\n\n    float val1 = o(val*p*8.+t/3.);\n    float val2 = o(val*p*7.7725+t/3.);\n\n    vec3 c1 = fbmLiquidEffect(p + val1);\n    vec3 c2 = fbmLiquidEffect(p + val2);\n\n    col = vec3(c1/c2);\n    col *= min(m(c1), m(c2));\n    col += max(m(c1), m(c2));\n\n    col -= 4./3.*inkBleed(col, 8., 0.);\n\n"
+	},
+	{
+		"name": "Ink functions",
+		"entry": "   \n    //Ink functions\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p0 = p;\n    p = abs(p);\n\n    float t = t*PI/5.;\n    \n    col = vec3(.5);\n\n    float v1 = o(p*6.+.5*t);\n    float v2 = o(p*12.+.5*t);\n\n    float vv = v1*v2;\n\n    float val1 = inkTurbulence(p+t/32., 12.);\n    float val2 = inkContrast(vv, .125);\n    float val3 = inkFbm(p*vv, 3.);\n    float val4 = inkBleed(p*vv, 3., 3.);\n    float val5 = inkStroke(vv, 1., 1., 1., 1.);\n    float val6 = inkTones(vv, 1., 1., val5);\n    float val7 = inkFlyingWhite(vv, 1., 1., 3.);\n    float val8 = inkPaperGrain(p*vv, 1.);\n    vec3  val9 = inkPigment(val2);\n    vec3 val10 = inkAbsorb(val9/absp(p, 1./16.), val9*p, 1./3.);\n    float val11 = inkCurvature(mp(p*vv*2.), mp(p*vv));\n\n    \n    col *= o(p*12.);\n\n    float lcol = length(col);\n\n    //col = inkAbsorb(col, col, 1./6.);\n    //col = inkPigment(lcol);\n    //col += inkPaperGrain(col, lcol);\n    //col += inkFlyingWhite(lcol, 1., 1., 7./12.);\n    //col += inkFbm(col, 3.);\n    //col -= inkBleed(col, 3., 3.);\n    //col -= inkStroke(lcol, 1., 1., 1.333, 6.);\n    //col -= inkTones(lcol, 1., 1./32., val5);\n    //col *= absp(inkTurbulence(col, 16.*val5), 1./2.);\n    //col /= absp(inkContrast(lcol, lcol));\n    //col += inkCurvature(col, s(col*2.))/3.;\n    \n\n    //col /= absp(palette(lcol*c(lcol*E)) / 4., 1./3.);\n\n"
+	},
+	{
+		"name": "InkDeco Patter",
+		"entry": "   \n    //InkDeco Patter\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p0 = p;\n    p = abs(p);\n\n    float t = t*PI/5.;\n    float val = oe(p*3., o(p*12.+t/3.), t);\n\n    col = hueRotateYIQ(col*val, val);\n    col -= inkDeco(col*m(col*8.));\n\n    col -= 1. + edge(col, val*E)/64.;\n\n"
+	},
+	{
+		"name": "PWO",
+		"entry": "   \n    //PWO\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    vec3 pw  = wrap(p, 1.);\n    vec3 pwo = wrot(pw, 0., 1., PI);\n\n    float pm = oah(p/absp(pwo, 2./3.));\n\n    col.yz *= hce(p*pm*4./3., 1., -(t+0.*p.x));\n    col.xz /= 1.+.1875*hce(p*pm*3./3., 1., t);\n    col /= Z/PI/mp(col);\n\n    col += normalize(col);\n\n    col = la(col*1.125);\n    col = inkDeco(col, col*p, 2./3.);\n\n    col *= absp(ccol(col*(1.+.1*pw)), -1./3.);\n\n    col = abs(col);\n\n"
+	},
+	{
+		"name": "PWO Art",
+		"entry": "   \n    //PWO Art\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    float t = t*PI/5.;\n\n    vec3 pw  = wrap(p, 5./3.);\n    vec3 pwo = wrot(pw, 0., 1., PI);\n\n    float pm = oah(2.*p/absp(pwo, 2./3.));\n    vec3 ppm = p*pm;\n\n    col.xy += m(ppm+t*1.2);\n    col.xz += o(ppm*2.+t*.8);\n    col.yz += os(ppm*2.+t*.7);\n    \n    col -= inkBleed(ppm, 12., 12.);\n    col /= 1./6. + inkBleed(col, 12., 12.);\n\n    col *= absp(sdec(vec3(6.666), 2./12., 2./3.), -.5);\n\n    col -= inkDeco(col);\n\n    col = hueRotateYIQ(col, radians(E*96.*absp(v/6.)));\n\n"
+	},
+	{
+		"name": "PWO Art II",
+		"entry": "   \n    //PWO Art II\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p0 = p;\n    p = abs(p);\n\n    float t = t*PI/5.;\n\n    vec3 pw  = wrap(p, 5./3.);\n    vec3 pwo = wrot(pw, 0., 1., PI);\n\n    float pm   = oah(2.*p/absp(pwo, 2./3.));\n    vec3 ppm   = p*pm;\n\n    col.xy += m(ppm+t*1.2);\n    col.xz += o(ppm*2.-t*.8);\n    col.yz += os(ppm*2.+t*.7);\n\n    float vor = voronoiPos(p*48., 1.);\n    \n    col -= inkBleed(col, vor*16., vor*12.);\n    col += inkBleed(col*pm, vor*6., vor*12.);\n\n    col = hueRotateYIQ(c(col*E), E*vor*vor);\n\n    col = abs(col);\n\n"
+	},
+	{
+		"name": "PWO Art III",
+		"entry": "   \n    //PWO Art III\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p0 = p;\n    p = abs(p);\n\n    float t = t*PI/5.;\n\n    vec3 pw  = wrap(p, 5./3.);\n    vec3 pwo = wrot(pw, 0., 1., PI);\n\n    float pm   = m(p/absp(pwo, .25)/E);\n    vec3 ppm   = p*pm;\n\n    col = fi(p*12.+t, o, col, 1.);\n\n    float v1 = o(p*6.+.5*t);\n    float v2 = o(p*12.+.5*t);\n\n    float val1 = inkTurbulence(p*v2*v1, 12.);\n    float val2 = inkContrast(v2*v1, .125);\n    float val3 = inkFbm(p*v2*v1, 3.);\n\n    col *= val3;\n\n    col /= absp(rainbop(length(col), p), 1./3.);\n\n"
+	},
+	{
+		"name": "PWO Art IV",
+		"entry": "   \n    //PWO Art IV\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    float ti = t;\n\n    if(ti < 1e3){ ti += 1e3; }\n\n    float t = ti/E;\n\n    vec3 pw  = wrap(p+t/64., 2.);\n    vec3 pwo = wrot(pw+t/64., 0., 2., PI);\n\n    float pm = oah(p*absp(pwo, 3./3.));\n    vec3 ppm = p*absp(pm, -1./3.);\n\n    col.xy += 2.*m(ppm*.5+t*1.2);\n    col.xz += o(ppm*2.+t*.8);\n    col.yz += .5*os(ppm*2.+t*.7);\n    \n    col -= inkBleed(ppm, 12., 12.);\n    col /= 1. + inkBleed(col, 12., 12.);\n\n    col *= absp(sdec(vec3(6.666), 2./12., 2./3.), -.5);\n\n    col -= .25*min(col, .25*ea(col));\n\n    col *= absp(E*inkDeco(p));\n\n    col = hueRotateYIQ(col, radians(E*96.*absp(v/6.)));\n\n"
+	},
+	{
+		"name": "PWO Art BLA",
+		"entry": "   \n    //PWO Art BLA\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    float ti = t;\n\n    if(ti < 1e3){ ti += 1e3; }\n\n    float t = ti/E;\n\n    vec3 pw  = wrap(p+t/64., 1.);\n    vec3 pwo = 8.*wrot(pw+t/64., 0., 2., PI);\n\n    float pm = oah(p*absp(pwo, 3./3.));\n    vec3 ppm = p*absp(pm, -1./3.);\n\n    vec3 paint = col;\n    float scale = 1.;\n    float coverage = 1./5.;\n    vec3 geoTint = vNormal;\n    float warpAmp = 1.;\n    float speed  = 1.;\n\n    paint = brushLayerAnim(paint, ppm, scale, coverage,\n                    geoTint, warpAmp, speed);\n\n    paint = inkDeco(paint, ppm, 1.);\n\n    col.xy += 2.*m(paint*.5+t*1.2);\n    col.xz += o(paint*2.+t*.8);\n    col.yz += .5*os(paint*2.+t*.7);\n\n"
+	},
+	{
+		"name": "PWO Art BLA II",
+		"entry": "   \n    //PWO Art BLA II\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    float ti = t;\n\n    if(ti < 1e3){ ti += 1e3; }\n\n    float t = ti/E;\n\n    vec3 pw  = wrap(p+t/64., 1.);\n    vec3 pwo = 8.*wrot(pw+t/64., 0., 2., PI);\n\n    float pm = oah(p*absp(pwo, 3./3.));\n    vec3 ppm = p*absp(pm, -1./3.);\n\n    vec3 paint = col;\n    float scale = 1./3.;\n    float coverage = 1./5.;\n    vec3 geoTint = .1*mp(p*8.);\n    float warpAmp = 24.;\n    float speed  = 1.;\n\n    paint = brushLayerAnim(paint, ppm, scale, coverage, geoTint, warpAmp, speed);\n    paint = brushLayerAnim(paint, ppm, scale, coverage*5., geoTint, warpAmp/24., speed);\n\n    paint = inkDeco(paint, ppm, 1.);\n\n    col.xy += 2.*m(paint*.5+t*1.2);\n    col.xz += o(paint*2.+t*.8);\n    col.yz += .5*os(paint*2.+t*.7);\n\n"
+	},
+	{
+		"name": "PWO Art BLA III",
+		"entry": "   \n    //PWO Art BLA III\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    float ti = t;\n\n    if(ti < 1e3){ ti += 1e3; }\n\n    float t = -ti/E;\n\n    vec3 pw  = wrap(p+t/64., 1.);\n    vec3 pwo = 8.*wrot(pw+t/64., 0., 2., PI);\n\n    float pm = oah(p*absp(pwo, 3./3.));\n    vec3 ppm = p*absp(pm, -1./3.);\n\n    vec3 paint = col;\n    float scale = 1./3.;\n    float coverage = 1./5.;\n    vec3 geoTint = .1*mp(p*8.);\n    float warpAmp = 24.;\n    float speed  = 1.;\n\n    paint = brushLayerAnim(paint, ppm, scale, coverage, geoTint, warpAmp, speed);\n    paint = brushLayerAnim(paint, ppm, scale*3., coverage*2., geoTint, warpAmp/24., speed);\n\n    float vor = voronoiPos(ppm, 1.);\n\n    paint = inkDeco(paint+vor/6., ppm, 1.);\n\n    col.xy += 2.*m(paint*.5+t*1.2);\n    col.xz += o(paint*2.+t*.8);\n    col.yz += .5*os(paint*2.+t*.7);\n\n"
+	},
+	{
+		"name": "PWO Art BLA IV",
+		"entry": "   \n    //PWO Art BLA IV\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    float ti = t;\n\n    ti += 1e3;\n\n    float t = ti/E;\n\n    vec3 pwo = wrotTri(p+t/64., 0., 2., PI);\n\n    float pm = oah(p*absp(pwo, 3./3.));\n    vec3 ppm = p*absp(pm, -1./3.);\n\n    col.xy += 2.*m(ppm*.5+t*1.2);\n    col.xz += o(ppm*2.+t*.8);\n    col.yz += .5*os(ppm*2.+t*.7);\n    \n    col -= inkBleed(ppm, 12., 12.);\n    col /= 1. + inkBleed(col, 12., 12.);\n\n    col *= absp(sdec(vec3(6.666), 2./12., 2./3.), -.5);\n\n    col -= .25*min(col, .25*ea(col));\n\n    col *= absp(E*inkDeco(p));\n\n    col = hueRotateYIQ(col, radians(E*96.*absp(v/6.)));\n\n    col = min(col, col.z*2./3.);\n\n"
+	},
+	{
+		"name": "PWO II",
+		"entry": "   \n    //PWO II\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    vec3 pw  = wrap(p, 1.);\n    vec3 pwo = wrot(pw, 0., 1., PI);\n\n    float pm = oah(p/absp(pwo, 2./3.));\n\n    col.yz *= hce(p*pm*4./3., 1., -(t+8.*p.x));\n    col.xz /= 1.+.1875*hce(p*pm*3./3., 1., t);\n    col /= Z/PI/mp(col);\n\n    col += normalize(col);\n\n    col = la(col*1.125);\n\n    col *= absp(ccol(col*(1.+.1*pw)), -1./3.);\n\n    col = abs(col);\n\n"
+	},
+	{
+		"name": "PWO III",
+		"entry": "   \n    //PWO III\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n\n    vec3 p = abs(p0);\n\n    vec3 pw  = wrapTri(p0, 1./1.);\n    vec3 pwo = wrotTri(pw, 0., 1./2., PI);\n\n    vec3 center; vec3 toNuc;\n\n    float val = hceS(pwo*4., 1., t/3.);\n\n    vec4 vor = gemVor(12.*pwo+v3(val), 1./W, center, toNuc);\n\n    col = v3(vor.x) - val;\n\n    col += toNuc*2./3.;\n\n    col += .2*liq(col, 1., 1., 1.);\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "PWO IV",
+		"entry": "   \n    //PWO IV\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    vec3 pw  = wrap(p, 8./3.);\n    vec3 pwo = wrot(pw, 0., 2., PI);\n\n    float pm = oah(2.*p/absp(pwo, 2./3.));\n\n    col /= la(oe(p-pm*2./3., 5./3., -1.));\n\n    col = abs(col);\n\n"
+	},
+	{
+		"name": "A wrotSin",
+		"entry": "   \n    //A wrotSin\n    float nb = 5./3.;\n    vec3 p0 = npos() * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    vec3 pw = wrotSin(p, 0., 5./12., m(p+o(4.*p+t/3.)));\n\n    vec3 vcol1 = vec3(me(pw*5./3.));\n    vec3 vcol2 = vec3(me(pw*6./3.));\n\n    col = min(vcol1, vcol2);\n\n    col *= absp(liq(maxv(p*pw)+col, 12.), 1.);\n\n    col = .5 - abs(col);\n\n"
+	},
+	{
+		"name": "mat3 pattern",
+		"entry": "   \n    //mat3 pattern\n    float nb = 1.;\n    vec3 p0 = npos() * nb * (opt1 == 0. ? 1. : .5); \n    vec3 p  = abs(p0);\n\n    mat3 m3 = mat3(\n        c(p*8.),\n        la(c(p*2.5)),\n        ea(s(p*2.))\n    );\n\n    p *= m3;\n\n    vec3 pw = wrotTri(p, 0., 0., PI);\n\n    col = v3(hce(p*pw));\n\n    col *= liq(col, 12.);\n\n"
+	},
+	{
+		"name": "PWO V bis",
+		"entry": "   \n    //PWO V bis\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    vec3 pw  = wrap(p, 1.);\n    vec3 pwo = wrot(pw, 0., 1., PI);\n\n    float pm = oah(p/absp(pwo, 2./3.));\n\n    col.yz *= min(m(pwo*8.), 1./3.*o(p*8.+t));\n    col.xy /= absp(.5*min(m(p*8.), o(p*8.-t)), .5);\n\n    col *= la(col-8.*fract(col*col));\n    col /= normalize(ea(col));\n\n\n    //col = abs(col);\n\n"
+	},
+	{
+		"name": "PWO V ter",
+		"entry": "   \n    //PWO V ter\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    p = abs(p);\n\n    vec3 pw  = wrap(p, 1.);\n    vec3 pwo = wrot(pw, 0., 1., PI);\n\n    float pm = oah(p/absp(pwo, 2./3.));\n\n    col.yz *= min(m(pwo*8.), 1./3.*o(p*8.+t));\n    col.xy /= absp(.5*min(m(p*8.), o(p*8.-t)), .5);\n\n    col *= la(col+8.*fract(col*col));\n    col /= normalize(ea(col));\n\n"
+	},
+	{
+		"name": "liq&wrot",
+		"entry": "   \n    //liq&wrot\n    float nb = 1.;\n    vec3 p0 = npos() * nb * (opt1 == 0. ? .5 : .25); \n    vec3 p  = abs(p0);\n\n    vec3 pw1 = wrotTri(p, 0., 3./3., PI);\n\n    float val = oe(min(p, pw1) * 5.5, 1., t/3.);\n    vec3 vcol = v3(val);\n\n    col = vcol;\n\n    col = .5*liq(5./12.*vcol, t/9., 1., 8.888);\n    col += .25*W*liq(vcol*.125, t/9., 2., 8.888);\n\n    col *= absp(tube(col, W/2.), W/2.);\n\n"
+	},
+	{
+		"name": "Pencil",
+		"entry": "   \n    //Pencil\n    col = .5*vec3(.1875, .25, .333);\n    float n = 16.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n\n\n    float vor = voronoiPos(p*12., .5);\n    float vor2 = voronoiPos(p*4., .5);\n    col += o(p+ti)+vor+vor2;\n\n    col -= pm(.5*tube(col, 2.125));\n    col /= pm(spec(col, 8.*vor));\n\n"
+	},
+	{
+		"name": "Pencil II",
+		"entry": "   \n    //Pencil II\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(.125*o(p*8.));\n\n    vec3 paint = baseColor(p);\n    \n    for(float i = 1.; i < 4.; i+=1.){\n        paint = brushLayerAnim(paint, p, 4.*i, 0.60, geoTint, 0.2*i*8., 0.);\n    }\n    \n\n    col *= E*paint;\n\n    col /= absp(tube(paint, E), 2./3.);\n    col /= pm(1./96.*edge(paint, 16.));\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Pencil Base",
+		"entry": "   \n    //Pencil Base\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    //p *= absp(.125*o(p*8.));\n\n    vec3 paint = baseColor(p);\n    \n    for(float i = 1.; i < 4.; i+=1.){\n        paint = brushLayerAnim(paint, p, 4.*i, 0.60, geoTint, 0.2*i*8., 0.);\n    }\n    \n\n    col *= E*paint;\n\n    col /= absp(tube(paint, E), 2./3.);\n    col /= pm(1./96.*edge(paint, 16.));\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Pencil Base II",
+		"entry": "   \n    //Pencil Base II\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(.125*o(p*8.+0.*t/3.));\n\n    vec3 paint = baseColor(p);\n    \n    for(float i = 1.; i < 6.; i+=1.){\n        paint = brushLayerAnim(paint, p, i*(1.+.025*i), W, geoTint, 0.2*i*12., 0.);\n        col /= absp(tube(paint, 1.+i*.05), i/PI);\n    }\n    \n\n    col *= E*paint;\n\n    \n    col /= pm(1./96.*edge(paint, 16.));\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Pencil Base III",
+		"entry": "   \n    //Pencil Base III\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(.125*o(p*8.+1.*t/3.));\n\n    vec3 paint = baseColor(p);\n    \n    for(float i = 1.; i < 6.; i+=1.){\n        paint = brushLayerAnim(paint, p, i*(1.+.025*i), W, geoTint, 0.2*i*12., 1.);\n        col /= absp(.75*tube(paint, 1.+i*.125), i/PI);\n    }\n    \n\n    col *= E*paint;\n\n    col /= pm(1./96.*edge(paint, 16.));\n\n    col = hueRotateYIQ(col, radians(212.));\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Pencil Base IV",
+		"entry": "   \n    //Pencil Base IV\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(.125*o(p*8.+1.*t/3.));\n\n    vec3 paint = baseColor(p*10.);\n    \n    for(float i = 1.; i < 6.; i+=1.){\n        paint = brushLayerAnim(paint, p, i*(1.+.025*i), W, geoTint, 0.2*i*12., 1.);\n        col /= absp(.75*tube(paint, 1.+i*.125), i/PI);\n    }\n    \n\n    col *= E*paint;\n\n    col /= pm(1./96.*edge(paint, 16.));\n\n    col = hueRotateYIQ(col, radians(212.));\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Pencil III",
+		"entry": "   \n    //Pencil III\n    vec3 p  = vWorldPosition;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n\n    vec3 pt = p * tanh(4.*p);\n\n    mat3 rot = rotAxis(vec3(0., 0., 1.), t*.125);\n\n    // vitesses = 2π·m/T pour boucle parfaite ; ici T = 2π → m = 1, 2, 3\n    vec3 paint = vec3(.5);\n    paint = brushLayerAnim(paint, p, 16.0, 0.60, geoTint, 0.2, 3.0);\n\n    col *= E*paint;\n\n    col /= absp(tube(paint, E), 2./3.);\n    col /= pm(.025*edge(paint, 16.));\n\n"
+	},
+	{
+		"name": "Clean",
+		"entry": "   \n    //Clean\n    float n = 1.;\n    float nb = opt1 == 0. ? n*.5 : n*1.;\n    vec3 p0 = ((npos(-1.)) * nb);\n    vec3 p  = abs(p0);\n\n    col *= log(absp(m(p*8.)*8., .5));\n\n"
+	},
+	{
+		"name": "Clean II",
+		"entry": "   \n    //Clean II\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    p = wrot(p, 0., 1., PI, 0.125);\n\n    col *= log2(absp(m(p*8. + t)*8., .5));\n\n"
+	},
+	{
+		"name": "Clean III",
+		"entry": "   \n    //Clean III\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    p = wrot(p, t/64., 1., PI, 0.125, -1., 1.);\n\n    col *= log2(absp(m(p*8. + t/3.)*8., .5));\n\n    col -= .2*liq(p+col);\n\n"
+	},
+	{
+		"name": "PZ",
+		"entry": "   \n    //PZ\n    float n = 1.125;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    p.z = E*hcS(p-t/16.);\n\n    vec3 p1 = wrot(p, -t/128., .5, PI, 1., -4., 4.);\n    vec3 p2 = wrotSin(p, -t/128., .5, PI);\n\n    p = min(p1, p2);\n\n    col = v3(.5*ms(p*8. - t/6.));\n\n    col -= liq(col*p, t, 2., 2.) / 6.;\n    col += liq(col*p2, t, 1., 2.) / 6.;\n\n    col += .0333*la(col);\n\n"
+	},
+	{
+		"name": "PZ II",
+		"entry": "   \n    //PZ II\n    float n = 1.125;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p   = abs(p0);\n    vec3 ps  = p;\n\n    p.z = hcsS(p - t/12.);\n\n    vec3 p1 = wrot(p, -t/128., 2., PI, 1., -3., 3.);\n    vec3 p2 = wrot(p, -t/128., 4., PI, 1., 2., 8.);\n\n    float val = ms(p1*48. + t/3.);\n    vec3 vval = v3(val);\n\n    col = vval;\n\n    col -= liq(p1, 1., 1., 2.) / 4.;\n    col -= liq(p2, 1., 1., 2.) / 4.;\n\n    col += la(col) / 8.;\n\n    col -= E*col/absp(6.*v3(vval), .5);\n\n"
+	},
+	{
+		"name": "Tcol",
+		"entry": "   \n    //Tcol\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = npos() * nb;\n    vec3 p  = abs(p0);\n\n    float t = t/E;\n\n    float ti = t;\n\n    vec3 pw = wrotTri(p, m(p+ti/64.), .5+.25*m(p*.5+ti/4.), PI*oe(p, 1., ti/16.));\n\n    float val = o(pw*12.+t*2.)*o(pw*6.-t*2.);\n\n    col = tcol(v3(1./3.+val/12.), val, E, 1./E);\n\n    if(length(col) > m(p*256.+t*8.)){\n        col = max(col, v3(-1.));\n    }\n    else{\n        col = min(col, col*2.);\n    }\n\n    col += liq(p+val*.125, 2., 2., 2.) / 12.;\n\n"
+	},
+	{
+		"name": "Gems",
+		"entry": "   \n    //Gems\n    float nb = 20.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.5);\n\n    vec3 pv = p*(tanh(4.*p));\n\n    float speed = 1.;\n\n    float vorS = voronoiPos(p*4., speed);\n    vec4 vorC  = voronoiCellAnim(p, speed);\n\n    float vor = vorC.w;\n    vec3 vorv = vorC.xyz;\n\n    vec3 brush = brushLayerAnim(vec3(0.), vorv, 1., c(vor), vec3(6.), 0., speed);\n\n    col = brush;\n\n    col += 1./16.*o(8.*pv+t*.5);\n\n    col /= 1.25+tube(col*vorS*2., 1./vorS);\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "RotP",
+		"entry": "   \n    //RotP\n    col = vec3(.125, .5, .5);\n    float nb = PI;\n    vec3 p  = nb * npos() / (opt1 == 1. ? 2. : 1.);\n    vec3 n  = vNormal / (opt1 == 1. ? .25 : .125);\n\n    float arc = PI/nb;\n    for(float i = 0.; i < PI; i+=arc){\n        p *= rotAxis(vec3(0., 0., 1.), arc);\n        col += .3*ins(m, p, 8.);\n    }\n\n    col /= 1.+8.*tube(col, 8.);\n    \n"
+	},
+	{
+		"name": "Vertexs",
+		"entry": "   \n    //Vertexs\n    float nb = 12.;\n    vec3 p = npos() * (opt1 == 0. ? nb : nb*.29) + t*.0;\n\n    float v1 = length((p*.125));\n    float v2 = length(s(vec3(p.x+t*.33, p.y-t*.25, p.z+.16*t)))*s(v*2.)*c(u*2.);\n    float tmix = Ts(.25);\n\n    col *= 1.+.125*o(p*v1*p*(.1875+abs(v2*.1875)));\n\n    col *= 1. + .25*mix(v1, v2, tmix);\n    col -= .25*mix(v1, v2, 1.-tmix);\n\n    col *= 1.+tube(col, 8.);\n    col = spec(col, 1.);\n    \n"
+	},
+	{
+		"name": "Fluide",
+		"entry": "   \n    //Fluide\n    float nb = E;\n    vec3 p = npos() * (opt1 == 0. ? nb : nb*.5);\n\n    col *= o(cpow(p*p*.5, 3.)-t);\n    col /= 8.-m(cpow(p, 3.)+t);\n\n    //col += tube(col, 1.);\n    col -= tube(col, 2.);\n    col -= spec(col, .125);\n\n    col *= 1.+.666*palette(length(col*c(p*1.)*2.));\n    col *= 1.+.666*rainbow(length(col*c(p*1.)*2.));\n    \n"
+	},
+	{
+		"name": "Fluide II",
+		"entry": "   \n    //Fluide II\n    float nb = 8.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.35);\n\n    col *= o(cpow(p, 1.+abs(hc(p))));\n    col *= o(cpow(p*(1.+.1*c(t*.25)), 1.+abs(hc(p))));\n\n    col *= 1.+palette(length(col));\n    col += .25*rainbow(length(col));\n    \n"
+	},
+	{
+		"name": "Fluide III",
+		"entry": "   \n    //Fluide III\n    float nb = .5;\n    vec3 p = npos() * (opt1 == 0. ? nb : nb*.35);\n\n    p = pm(p);\n    for(float i = 0.; i < 3.; i +=1.){\n        col *= pp(\n            o(p)-o,\n            o(p)*o, \n            p,\n            .125,\n            .25\n        );\n        p *= W;\n        col += .25*eqPos(col.x, col.y);\n        col = .5-pm(col);\n    }\n\n    col += tube(col, 4.);\n    \n"
+	},
+	{
+		"name": "UVP",
+		"entry": "   \n    //UVP\n    col *= vec3(.8, .9, .87);\n    vec3 p = npos(-1.) * 8.;\n    u *= 8.;\n    v *= 8.;\n\n    vec3 uvp = vec3(u, v, m(p)); \n\n    for(float i = 0.; i < 8.; i+=4.){\n        col += .125*o(uvp*(2.-i*.5))*(1.+m(p));\n    }\n\n    col += 4.*tube(col, 4.);\n    \n    \n    col = 1. - col;\n    \n"
+	},
+	{
+		"name": "Manufacturing",
+		"entry": "   \n    //Manufacturing\n    float d   = 1e9;\n    float dom = uMaxV - uMinV;\n    float vt  = mod(t*dom*0.125 - uMinV, dom) + uMinV;   // iso-ligne mobile, reste dans le domaine\n    const float N = 48.0;                                 // nb d'échantillons par courbe\n    for(float k = 0.0; k <= N; k += 1.0){\n        float p = mix(uMinU, uMaxU, k / N);               // points régulièrement espacés\n        d = min(d, distance(vPosition, eqPos(p,  vt)));   // courbe iso-v (u varie)\n        d = min(d, distance(vPosition, eqPos(vt, p )));   // courbe iso-u (v varie)\n    }\n\n    float sz = 0.02 * S / 12.;\n    col += 1.-vec3(smoothstep(sz, sz + .01, d));\n    col /= 1.+vec3(smoothstep(sz + .02, sz + .03, d));\n    \n"
+	},
+	{
+		"name": "Skeleton",
+		"entry": "\n    //Skeleton\n    col = palette(length(vNormal*normalize(vPosition)));\n    float thickness = 0.0625; // à ajuster selon le rendu voulu\n\n    // distance aux deux plans x=y et x=-y\n    vec3 pos   = vPosition * Ts(1.0);\n    float pos1 = opt1 == 0.0 ? (opt2 == 0.0 ? pos.y : pos.z) : pos.x;\n    float pos2 = opt1 == 0.0 ? (opt2 == 0.0 ? pos.x : pos.y) : pos.z;\n\n    float d1 = abs(pos1 - pos2);\n    float d2 = abs(pos1 + pos2);\n    float d = min(d1, d2);\n\n    // bande lissée autour des ellipses\n    float line = 1.0 - smoothstep(0.0, thickness, d);\n\n    // discard tout ce qui n'est pas sur les ellipses\n    if (line < 0.05) discard;\n\n"
+	},
+	{
+		"name": "EQN",
+		"entry": "   \n    //EQN\n    float hu = (uMaxU - uMinU) / gridU;   // pas en u  (= uStepU)\n    float hv = (uMaxV - uMinV) / gridV;   // pas en v  (= uStepV)\n\n    // Dérivées partielles (différence avant, comme ton exemple)\n    vec3 dPdu = (eqPos(u + hu, v) - eqPos(u, v)) / hu;   // ∂P/∂u  (tangente en u)\n    vec3 dPdv = (eqPos(u, v + hv) - eqPos(u, v)) / hv;   // ∂P/∂v  (tangente en v)\n\n    // Normale analytique de la surface\n    vec3 N = normalize(cross(dPdu, dPdv));\n    col = N * 0.5 + 0.5;                                  // visualise la normale\n    \n"
+	},
+	{
+		"name": "Pavage",
+		"entry": "   \n    //Pavage\n    col = vec3(.02, .5, .5);\n    vec3 p = npos(-1.) / (opt1 == 1. ? 1. : 2.);\n\n    // va-et-vient à vitesse constante : 0 -> 1 -> 0\n    float phase = .025 * time;          // vitesse globale (÷2 car aller + retour)\n    float tri   = abs(fract(phase) * 2. - 1.); // triangle 0..1..0\n\n    float nb  = nbTrajectory(time, .0125, .05);\n    float arc = PI / nb;\n    for(float k = 0.; k < 8.; k += 1.){   // borne >= max(keys) = 8\n        if(k >= nb) break;\n        p *= rotAxis(vec3(0., 0., 1.), arc);\n        float w = clamp(nb - k, 0., 1.);   // fondu fractionnaire : pas de pop\n        col += w * m(p*38.);\n    }\n\n    col *= 0.333 - 1. * tube(col, .5833);\n    \n    col /= 1.+.667*spec(col, .333);\n    col = W*bright(col);\n\n    col *= 1. + .1*edge(col, 1.);\n    \n"
+	},
+	{
+		"name": "CE",
+		"entry": "   \n    //CE\n    float n = 2.125;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs(npos()) * nb;\n    col = vec3(k, k, k);\n\n    col += se(p-W*m(p));\n    col *= 1.+tube(col, 1.);\n    col *= 1.+.5*spec(col, 1.);\n\n    col = 1. - col;\n    \n"
+	},
+	{
+		"name": "DiscoKube II",
+		"entry": "   \n    //DiscoKube II\n    float n = .5;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs(npos()) * nb;\n    col = vec3(k, k, k);\n\n    //col += c(64.*exp(p.x)*exp(p.y)*exp(p.z));\n    col += se(ce(p)*p,44., t*8.);\n    col += spec(p*col, .25);\n    \n"
+	},
+	{
+		"name": "LogKube",
+		"entry": "   \n    //LogKube\n    float n = .5;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs(npos()) * nb;\n    col = vec3(k, k, k);\n\n    //col += c(64.*exp(p.x)*exp(p.y)*exp(p.z));\n    col += ol((p)*p, 4.256, t*1., 0.)+m(p*8.*col);\n    col += spec(p*col, .64);\n    col = 1.-col;\n    \n"
+	},
+	{
+		"name": "LogKube II",
+		"entry": "   \n    //LogKube II\n    float n = .5;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs(npos()) * nb;\n    col = vec3(k, k, k);\n\n    //col += c(64.*exp(p.x)*exp(p.y)*exp(p.z));\n    col += ol((p)*p, 4.256, t*1., 0.)+m(p*8.*col);\n    col += spec(p*col, .64);\n    col = 1.-col;\n    \n"
+	},
+	{
+		"name": "LiquidLog",
+		"entry": "   \n    //LiquidLog\n    float n = .5;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs(npos()) * nb;\n    col = vec3(k, k, k);\n\n    //col += c(64.*exp(p.x)*exp(p.y)*exp(p.z));\n    col *= 1.+ol((p)*p, 4.256, t, 0.0001)+hce(p*13.*col);\n    col += spec(p*col, .64);\n    col += tube(p*col, 5.64);\n    col = 1.-col;\n    \n"
+	},
+	{
+		"name": "LiquidLog II",
+		"entry": "   \n    //LiquidLog II\n    float n = .5;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs(npos()) * nb;\n    vec3 ps = abs(nspos()) * nb;\n    vec3 pps = p*ps;\n    col = vec3(k, k, k);\n\n    //col += c(64.*exp(p.x)*exp(p.y)*exp(p.z));\n    col *= 1.+ol((pps)*p*t, 4.256, .0001*t, .0667)+hce(p*13.*col);\n    col += spec(p+pps*col, .64);\n    col += tube(pps*col, 5.64);\n    col = 1.-col;\n    \n"
+	},
+	{
+		"name": "Big lines",
+		"entry": "   \n    //Big lines\n    vec3 p = abs(npos());\n\n    col = vec3(E/PI);\n    col *= 1.+p*m(p*8.)*o(p*8.+t);\n\n    col *= 1.+E*tube(cpow(p, 8.)*col*4., 4.);\n\n    col = 1. - col;\n\n    col /= 1.+.25*c(col*E);\n    \n"
+	},
+	{
+		"name": "Orange",
+		"entry": "   \n    //Orange\n    float n = 8.;\n    n *= opt1 == 0.0 ? 1. : .5;\n    vec3 p = abs(npos()) * n;\n    col = vec3(E/PI);\n\n    float val = o(p*.6667)*hce(p*.375);\n    \n    col *= 1.+val;\n\n    col += 1.*tube(col, 1.);\n    col = palette(length(col));\n    col -= tube(col, .5);\n    \n"
+	},
+	{
+		"name": "MUV",
+		"entry": "   \n    //MUV\n    float nb = 3.;\n    float n = 8.;\n    n *= opt1 == 0.0 ? 1. : .5;\n    vec3 p = abs(npos()) * n;\n    col = vec3(E/PI);\n\n    float val = c(nb*vUVParams.x)*c(nb*vUVParams.y);\n    \n    col *= 1.+val;\n\n    col += 1.*tube(col, 1.);\n    col = palette(length(col));\n    col -= tube(col, .5);\n    \n"
+	},
+	{
+		"name": "Classic",
+		"entry": "   \n    //Classic\n    float nb = 12.;\n    float n = 8.;\n    n *= opt1 == 0.0 ? .707 : .707*.707;\n    vec3 p = abs(npos()) * n;\n    col = vec3(E/PI);\n\n    float val = m(p);\n    \n    col *= 1.+val;\n\n\n    col += 1.*tube(col, 1.);\n    col = palette(length(col));\n    col *= 1.+.5*tube(col, 1.);\n    col *= 1.+.5*pulse(col, 5./12.);\n\n    col = hueRotateYIQ(col, radians(202.));\n    \n"
+	},
+	{
+		"name": "StreetArt",
+		"entry": "   \n    //StreetArt\n    vec3 pos  = npos(-1.);\n    vec3 posN = vec3(m(\n        cos(8.*pos),\n        o(pos, 1., .25*time),\n        2.* m(2.*pos)\n    )) * 115. * P / (64.*64.);\n\n    col = rainbop(.25*length(posN), pos);\n\n    col += tube(col, 2.);\n    col += post(col, 8., .7);\n\n    col = 1.0 - col;\n    col = hueRotateYIQ(col, radians(180.));\n    \n"
+	},
+	{
+		"name": "MOH",
+		"entry": "   \n    //MOH\n    vec3 p  = npos() / (opt1 == 1. ? .25 : .09375);\n    col = vec3(0.);\n\n    vec3 moh = vec3(m(p), o(p), hc(p));\n\n    col = rainbop(length(moh), moh-time);\n\n    col += .5*tube(col, 2.);\n\n    col = hueRotateYIQ(col, radians(144.));\n\n    col -= edge(cos(col), 5./12.);\n    \n"
+	},
+	{
+		"name": "Smoky",
+		"entry": "   \n    //Smoky\n    vec3 p  = npos() / (opt1 == 1. ? 2.72 : .707);\n    col *= .25*ec(8.*p-o(p, 8., time));\n    \n"
+	},
+	{
+		"name": "2Work",
+		"entry": "   \n    //2Work\n    vec3 p = npos() * (opt1 == 0. ? 1. : .25);\n    float pl = length(p);\n    for (float i = 14.; i < 20.; i+=2.) {\n        p = fract(p*1.0)-.5;\n        col *= -1.+m(p*i*2.);\n        col *= 1.+.5*tube(col, 1.);\n    }\n\n    col += E*tube(col, .5);\n    col += .75*spec(col, .707);\n    \n    \n"
+	},
+	{
+		"name": "2Work II",
+		"entry": "   \n    //2Work II\n    vec3 p = npos() * (opt1 == 0. ? .5 : .25);\n    float pl = length(p);\n    for (float i = 14.; i < 18.; i+=1.) {\n        p = fract(p*.5*pl*pl*6.)-.5;\n        col *= -1.+m(p*i*2.);\n    }\n\n    col = rainbop(length(col), col*m(col));\n\n    //col += E*tube(col, .5);\n    col += .5*spec(col, .407);\n    \n    \n"
+	},
+	{
+		"name": "Art",
+		"entry": "   \n    //Art\n    float t = t * PI / 6.;\n    vec3 p = npos();\n    float pl = length(p);\n    for (float i = 70.; i < 120.; i+=25.) {\n        p = fract(p*1.067)-.5;\n        col *= .333-oe(.29*c(p*.58333)*p*i*.25, 1., -t);\n        col += .1875*spec(cos(p), 1.);\n        col += W*tube(col, W);\n    }\n\n    col = hueRotateYIQ(col, radians(72.));\n    \n"
+	},
+	{
+		"name": "Art II",
+		"entry": "   \n    //Art II\n    vec3 p = npos()*8.;\n    float pl = length(p);\n    \n    float val = length(tube(p+o(p), 1.));\n\n    col *= 1.+E*eqPos(\n        1., \n        W*log(.5/val)\n    );\n    \n"
+	},
+	{
+		"name": "Art III",
+		"entry": "   \n    //Art III\n    float n = E;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float t = t + 1e3;\n\n    vec3 pw = wrotTri(p/E, t/256., 1.125, t/256.);\n\n    float val = hcS(pw*16. + t);\n    vec3 vval = v3(hcS(pw*16. + t));\n\n    col = vval;\n\n    col += .2*liq(pw*col, 1., 6., 12.);\n\n    col *= 1./6. + tube(col*pw, W);\n\n    col += minvv(col) / 3.;\n    \n"
+	},
+	{
+		"name": "Art IV",
+		"entry": "   \n    //Art IV\n    col = vec3(.125, .5, .5);\n    vec3 p  = npos() / (opt1 == 1. ? .5 : 1.);\n    vec3 n  = vNormal / (opt1 == 1. ? .25 : .125);\n\n    for(float i = 0.; i < 2.; i+=PI/6.){\n\t\tp *= rotAxis(p*c(p*Z*i), .125*t+i);\n\t\tcol += .333*m(8.*p*p, PI/4., .125*t-i);\n\t}\n\n    col /= 1.+12.*tube(col, 1.);\n    \n    \n"
+	},
+	{
+		"name": "Art V",
+		"entry": "   \n    //Art V\n    col = E*vec3(2./3., 1./6., 1./4.);\n    float n = 8.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0  = ((npos()) * nb);\n\n    vec3 p = abs(p0);\n\n    float ti = t * .125;\n\n    p  = go(p, pm(m(p+t*.125)), .125);\n\n    col *= o(p+t/2.);\n\n    vec3 paint = baseColor(col);\n\n    paint = brushMaker(paint, 2.*p0+.5, 1., 2., col, 2./3., 1., 10., 1.125, 1e-2);\n\n    col = paint;\n    \n    \n"
+	},
+	{
+		"name": "Art VI",
+		"entry": "   \n    //Art VI\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(1./10.*o(p*6.+t/E));\n\n    vec3 paint = baseColor(p);\n    float vor = voronoiPos(p*1., .0);\n\n    for(float i = 1.; i < 6.; i+=1.){\n        paint = brushLayerAnim(paint/(1.+.0125*i), p, 6.6666*i*absp(.1, vor*i/5.), 1.90, geoTint, .2, 0.);\n    }\n    \n    col = paint*E;\n    col /= absp(oe(p*5./3.), 3./5.);\n\n    col = 1. - col;\n    \n    \n"
+	},
+	{
+		"name": "Art VII",
+		"entry": "   \n    //Art VII\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = .5-abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(1./10.*o(p*6.+t/E));\n\n    vec3 paint = baseColor(p);\n    float vor = voronoiPos(p*1., .125);\n\n    for(float i = 1.; i < 6.; i+=1.){\n        paint = brushLayerAnim(paint/(1.+.0125*i), p/absp(.5*i, .5), i*absp(8.*vor, .125*vor*i/5.), 1.90, geoTint, .2, 0.);\n    }\n    \n    col = paint*5./3.;\n\n    col = 1. - col;\n    \n    \n"
+	},
+	{
+		"name": "Wrot base",
+		"entry": "   \n    //Wrot base\n    vec3 p  = npos() / (opt1 == 1. ? 2. : 1.);\n    p = abs(p);\n    \n    for(float i = 0.; i < TWO_PI; i+=TWO_PI/2.){\n        p = wrot(p, -t/64., 2., PI, 0., -1., 1.);\n\t\tcol += m(p*2.);\n\t}\n    \n"
+	},
+	{
+		"name": "Wrot II",
+		"entry": "   \n    //Wrot II\n    vec3 p  = npos() / (opt1 == 1. ? 2. : 1.);\n\n    p = abs(p);\n\n    col = vec3(E/PI);\n    for(float i = 1.; i < TWO_PI; i+=TWO_PI/2.166667){\n        p = wrot(p, t/64., i*i/3., PI);\n\t\tcol += 1.125/3.+abs(m(p*5.));\n        col /= absp(.075*i*spec(col, 2.), 5./3.);\n\t}\n\n    col *= absp(tube(col, .0));\n\n    col = 1. - col;\n    \n"
+	},
+	{
+		"name": "Wrap double",
+		"entry": "   \n    //Wrap double\n    vec3 p  = npos() / (opt1 == 1. ? 2. : 1.);\n    p = abs(p);\n\n    float val = m(p+2.*c(p*8.+t/3.) - o(p*6.));\n    \n    col *= .6667 + wrap(val, 2.);\n\n    col /= absp(la(col), .0);\n    col *= absp(la(col), .0);\n    col -= 1./3.*absp(la(col), .0);\n    \n"
+	},
+	{
+		"name": "bvec",
+		"entry": "   \n    //bvec\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    float t = t / 12.;\n\n    p = abs(p);\n\n    vec3 p2 = wrot(p, 0., 1., PI/2.+t);\n    p = wrot(p, 0., 1., PI);\n    col = v3(o(48.*p*fbm(vec2(m(p, 4., t), oe(p, .75, -t)))));\n\n    p = smoothstep(-1.*length(col), 4.*length(col), p+col);\n\n    col.z /= absp(o(p2*5., 1., t*12.));\n    col.y /= absp(me(p*5., 1., t*4.));\n\n    vec3 vcol = vec3(lessThan(col, ccol(col)));\n\n    col -= vcol / 3.;\n    \n"
+	},
+	{
+		"name": "Black&Colors",
+		"entry": "   \n    //Black&Colors\n    vec3 p = abs(npos()) * (opt1 == 0. ? 1. : .5);\n\n    col *= hcsS(t+48.*p*fbm(vec2(me(p), oe(p))));\n    col += .5*hcsS(t+64.*p*fbm(vec2(me(p), oe(p))));\n\n    col += .41667*liq(col, 3.41667, 3.);\n\n    col = min(col, 1./3.*col-normalize(col));\n\n    col = hueRotateYIQ(col, 8.*m(p*8.+t/3.));\n    \n"
+	},
+	{
+		"name": "Black&Colors II",
+		"entry": "   \n    //Black&Colors II\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n\n    vec3 p = abs(p0);\n\n    vec3 pw  = wrapTri(p0, 1./1.);\n    vec3 pwo = wrotTri(pw, t/64., 1./2., PI);\n\n    vec3 center; vec3 toNuc;\n\n    float val = hceS(pwo*W+W, 1., -t/3.);\n\n    vec4 vor = gemVor(12.*pwo+v3(val), 1./W, center, toNuc);\n\n    col = v3(vor.y/vor.x) - val;\n\n    col += toNuc*2./3.;\n\n    col += .125*liq(col, 6., c(val*6.), .888);\n\n    vec3 scol = col;\n    col = 1. - col;\n\n    col += scol * .125;\n\n    if(bool(isnan(col))){\n        col = 2.*liq(pwo-2.*val, 6., 2., .888);\n        //col += .5*tube(col, 0.);\n    }\n    else{\n        col -= absp(la(col), .0);\n    }\n\n    col = smoothstep(-W, PI, col);\n\n    if(length(col) == .0){\n        col = .333*pwo*(val);\n        col += tube(col, 12.);\n    }\n    \n"
+	},
+	{
+		"name": "Black&Colors III",
+		"entry": "   \n    //Black&Colors III\n    float n = 12.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = npos() * nb;\n    vec3 p  = abs(p0);\n\n    float ti = t * .125;\n\n    vec3 pw = wrapTri(p, 3./4.);\n\n    vec3 p1 = wrotSin(p, t/16., 1./48., PI);\n    vec3 p2 = wrotSin(p, t/16., 1./16., PI*t/16.);\n\n    float val = m(p2+t);\n\n    col = v3(val);\n    col = max(col*p1, v3(val) * fbm(vec2(m(p), o(p))));\n    col *= absp(.125*liq(v3(col*pw), 2., 2., 2.));\n\n    col -= la(col) / 6.;\n    \n"
+	},
+	{
+		"name": "3cols",
+		"entry": "   \n    //3cols\n    vec3 p0 = npos(-1.) / (opt1 == 0. ? 2. : 1.);\n    vec3 p  = abs(p0*21./12.);\n\n    float t = t / 3.;\n\n    vec3 pw = wrotSin(p+s(p)/3., t/64., 1./E, o(p*5.+t));\n\n    col = v3(m(pw*4.+t));\n    col.x = 1.;\n\n    vec3 col2 = v3(ms(pw*4.-t));\n    col2.z = 0.;\n\n    vec3 col3 = v3(o(pw*4.-t));\n    col3.x = 1.;\n\n    col = min((min(col, col3)), col2);\n\n    col += .125*liq(col, 8., 0.75);\n\n    col -= .5*tan(normalize(col));\n\n    col += 1./E*tube(col, E*length(col));\n\n    col = hueRotateYIQ(\n        col,\n        t\n    );\n    \n"
+	},
+	{
+		"name": "3cols II",
+		"entry": "   \n    //3cols II\n    vec3 p0 = npos(-1.) / (opt1 == 0. ? 2. : 1.);\n    vec3 p  = abs(p0*21./12.);\n\n    float t = t / 3. / absp(.125*o(p + t / 16.), 2.);\n\n    vec3 pw = wrotSin(p+s(p)/3., t/64., 1./E, o(p*5.+t));\n\n    col = v3(o(pw*4.+t));\n    col.x = 1.;\n\n    vec3 col2 = v3(o(pw*5.-t));\n    col2.z = 0.;\n\n    vec3 col3 = v3(o(pw*6.-t));\n    col3.x = 1.;\n\n    col = min((min(col, col3)), col2);\n\n    col += .125*liq(col, 8., 0.75);\n\n    col -= .5*tan(normalize(col));\n\n    col.xz -= 1./E*tube(col, E*length(col));\n\n    col = hueRotateYIQ(\n        col,\n        t\n    );\n    \n"
+	},
+	{
+		"name": "3cols III",
+		"entry": "   \n    //3cols III\n    vec3 p0 = npos(-1.) / (opt1 == 0. ? 2. : 1.);\n    vec3 p  = abs(p0*21./12.);\n\n    float t = t/4.;\n\n    vec3 pw = wrotSin(p, -t/64., 1./3., t);\n\n    vec3 col1 = v3(o(pw*4. + t));\n    vec3 col2 = v3(o(pw*6. - t));\n    vec3 col3 = v3(o(pw*8. - t*3.));\n\n    col1.x += -W;\n    col2.y += -1.;\n    col3.z += -2.;\n\n    col = min(min(col1, col2), col3);\n\n    col *= absp(tube(col, .25), 1./32.);\n\n    col /= la(col);\n    col *= absp(.5*la(col));\n    \n"
+	},
+	{
+		"name": "8 Poles",
+		"entry": "   \n    //8 Poles\n    vec3 p = npos() * (opt1 == 0. ? 8. : 4.);\n    \n    for (float i = 1.; i < 18.; i+=1.) {\n        col += m(p*i);\n    }\n    \n"
+	},
+	{
+		"name": "Go func",
+		"entry": "   \n    //Go func\n    col = vec3(1.6667);\n    float nb = 1.;\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5) * nb;\n\n    p = pm(p);\n    p = go(p, .5, .125);\n\n    col *= .1+.75*tube(p, oi(p*tube(p, 1.), 2., 2.));\n\n    col += .1875*tube(col, 8.);\n\n    col *= .5 + .41667*eqPos(\n        c(3.*col.y + 4.*col.x + col.z*8.),\n        c(-2.*col.x - col.y*2. + col.z*8.)\n    );\n\n    col *= W;\n\n    col = hueRotateYIQ(col, radians(180.));\n    \n"
+	},
+	{
+		"name": "1 code line",
+		"entry": "   \n    //1 code line\n    col = vec3(1.6667);\n    float nb = 4.;\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5) * nb;\n\n    col *= tube(p, length(c(pm(p)+t*.125)));\n    \n"
+	},
+	{
+		"name": "8 Poles II",
+		"entry": "   \n    //8 Poles II\n    vec3 p = npos() * (opt1 == 0. ? 8. : 4.);\n    \n    for (float i = 1.; i < 18.; i+=.75) {\n        col += m(p*i);\n    }\n    \n"
+	},
+	{
+		"name": "Blackboard",
+		"entry": "   \n    //Blackboard\n    float nb = 2.;\n    vec3 p = npos(-1.) * (opt1 == 0. ? nb : nb*2.);\n    \n    p = pm(p*ol(p*.125, 1., 0.01875));\n    \n    col *= 1.0125 - pm(tube(p*p*.5, mi(p+t*.125, 2., 1.667)));\n\n    col *= 1. + 2.*tube(col*m(col*8.), 1.);\n\n    col *= 1.+.5*palette(length(col));\n    col /= 1. + .125*eqPos(mi(col*.5, 3., 2.), oi(col*.5, 3., 5.));\n    \n"
+	},
+	{
+		"name": "Sweet light",
+		"entry": "   \n    //Sweet light\n    vec3 p = npos(-1.) * (opt1 == 0. ? 4. : 8.);\n    \n    for (float i = 0.; i < 6.; i+=.75) {\n        col /= 1.+m(p*i);\n        //col += .0125*palette(hc(col));\n    }\n\n    col = 1.-col;\n    col = hueRotateYIQ(col, radians(189.));\n    \n"
+	},
+	{
+		"name": "Sweet light II",
+		"entry": "   \n    //Sweet light II\n    vec3 p = npos(-1.) * (opt1 == 0. ? 4. : 8.);\n    \n    for (float i = 0.; i < 6.; i+=.888) {\n        col /= (1.+o(p*i))*1.25;\n        col += .03125*palette(hc(col));\n        col *= 1.+.2*spec(col, 1.);\n    }\n\n    //col = 1.-col;\n    col = hueRotateYIQ(col, radians(189.));\n    \n"
+	},
+	{
+		"name": "Pinky",
+		"entry": "   \n    //Pinky\n    vec3 p = npos();\n\n    col -= o(p*16.*cos(p*5.));\n\n    col += ea(2.*p);\n    col -= la(.25*p);\n\n    col = vec3(m(col), o(col), hc(col));\n\n    col += tube(col, m(col*2.));\n\n    col = hueRotateYIQ(col, radians(180.));\n    \n"
+	},
+	{
+		"name": "Jupiter",
+		"entry": "   \n    //Jupiter\n    float n = 1.;\n    float nb = opt1 == 1. ? n : n*2.;\n    vec3 p  = npos() * nb;\n    col = vec3(0.58333, .5, 0.41667);\n\n    // ---------- BANDES ----------\n    col += c(p.z*E);\n    col *= c(p.z*4.);\n\n    // circulation alternée : deux motifs de sens opposés, crossfade doux par bande\n    float sel = .5 + .5*c(p.z*4.);\n    col += mix(.066*s( p.z + p.y*6.666 + t),\n            .066*s(-p.z - p.y*4.333 + t),\n            sel);\n\n    col *= c(p.z*8.);          // frontières nettes (touche zéro)\n\n    col = vortex(col);\n\n    // ---------- FINITION ----------\n    col += .1*tube(col, 12.);\n    \n"
+	},
+	{
+		"name": "GoodView",
+		"entry": "   \n    //GoodView\n    col = .5*vec3(.1875, .25, .333);\n    float n = 6.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n    \n    col += m(p);\n\n    col = est(col, PI, W*E, E);\n\n    \n"
+	},
+	{
+		"name": "Nice crosses",
+		"entry": "   \n    //Nice crosses\n    float n = .25;\n    float nb = opt1 == 1. ? n : n*2.;\n    vec3 p  = npos() * nb;\n    col = vec3(.75, .75, .75);\n\n    for(float i = 0.; i < 4.; i+=1.){\n        p = fract(p*col)-.5;\n        col += m(col*p*i);\n    }\n\n    col *= .125+tube(col, 1.775);\n\n    col += palette(m(col));\n\n    col = 1.-col;\n    \n"
+	},
+	{
+		"name": "Damier",
+		"entry": "   \n    //Damier\n    float n = .25;\n    float k = .0125;\n    float nb = opt1 == 1. ? n*1. : n*2.;\n    vec3 p  = npos() * nb;\n    col = vec3(k, k, k);\n\n    \n    col -= mix(0.2, 8.*m(p*8.), .0 > 1.*m(p*8.));\n    \n"
+	},
+	{
+		"name": "Damier II",
+		"entry": "   \n    //Damier II\n    float n = 1.;\n    float k = .0;\n    float nb = opt1 == 1. ? n*1. : n*2.;\n    vec3 p  = npos() * nb;\n    col = vec3(k, k, k);\n\n    col += mix(0.0, 1.0, length(fract(p*2.)-.5) < .5);\n    \n"
+	},
+	{
+		"name": "Jungle II",
+		"entry": "   \n    //Jungle II\n    float n = 1.0333;\n    float k = .0;\n    float nb = opt1 == 1. ? n*1. : n*2.;\n    vec3 p  = npos() * nb;\n    col = vec3(k, k, k);\n\n    float val = hce(hce(p*.75)+c(p*PI*.5));\n\n    col += val;\n    col += exp(-1./col);\n\n    col *= tube(col, 4.);\n\n    col *= 1.+ spec(.1*c(p*12.)+col+vec3(.4, .5, 1.), .75);\n    \n"
+	},
+	{
+		"name": "Power",
+		"entry": "   \n    //Power\n    float n = 1.;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = npos() * nb;\n    col = vec3(k, k, k);\n\n    float val = hce(p+ml(p, 1., .1)*col*p);\n\n    col += val;\n    col *= 1.+exp(-1./col);\n\n    col *= tube(col, 4.);\n\n    col *= 1.+ spec(.1*c(p*12.)+col+vec3(.4, .5, 1.), .75);\n    \n"
+	},
+	{
+		"name": "Power II",
+		"entry": "   \n    //Power II\n    float n = 1.;\n    float k = .5;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = npos() * nb;\n    col = vec3(k, k, k);\n\n    float val = hce(p+ml(p*c(p*PI), 1., .1)*col*p);\n\n    col += val;\n    col *= 1.+exp(-1./col);\n\n    col *= tube(col, 4.);\n\n    col *= 1.+ spec(.1*c(p*12.)+col+vec3(.4, .5, 1.), .75);\n    \n"
+	},
+	{
+		"name": "Glitter",
+		"entry": "   \n    //Glitter\n    vec3 p  = npos(-1.);\n    col *= p/(8.*o(p*(16.), 1., 1.*ec(2.5*p)+time*3.));\n\n    col += tube(col, 2.);\n\n    col = hueRotateYIQ(col, radians(212.));\n    \n"
+	},
+	{
+		"name": "Modern",
+		"entry": "   \n    //Modern\n    vec3 p  = npos() / (opt1 == 1. ? 5. : 5.);\n\n    col = .25*ea(p*P/8.);\n    col += 2.*o(p/col*Q);\n    col -= 8.*m(8.*p);\n    col *= tan(.3*col);\n\n    col += .667*tube(col, 2.);\n\n    col = hueRotateYIQ(col, radians(144.));\n    \n"
+	},
+	{
+		"name": "Palace",
+		"entry": "   \n    //Palace\n    float t = time*.1875;\n    vec3 p = npos()*PI/3.;\n\n    float c = 1./2.125;\n\n    for (float i = 0.; i < 4.; i++) {\n        col += Z*o(p*col*i*Z*.25);\n    }\n\n    col += 1.25*tube(col, 1.);\n    col = palette(m(col));\n    col = hueRotateYIQ(col, radians(180.));\n    \n"
+	},
+	{
+		"name": "White glow",
+		"entry": "   \n    //White glow\n    vec3 p  = npos(-1.) / (opt1 == 1. ? 1. : 2.72);\n    col += o(16.*p);\n    col += 2.72*m(24.*p);\n    col *= (1.*o(p, 8., time));\n\n    col = rainbop(m(col*.5), col*p);\n\n\n\n    col += tube(col, 2.);\n    col  = 1. - col;\n    \n"
+	},
+	{
+		"name": "Lucky",
+		"entry": "   \n    //Lucky\n    float n = 8.;\n    float k = .5;\n    float nb = opt1 == 1. ? n*1. : n*1.;\n    vec3 p  = abs(npos()) * nb;\n    col = vec3(k, k, k);\n\n    for(float i = 0.; i < 1.; i+=.25){\n        p += i;\n        col *= 1.+m(p+i);\n    }\n    \n    col += .25*hdr(col, 1.);\n    col += .25*spec(col, 1.);\n    col += tube(col, 3.);\n    col *= 1.1125+.046875*edge(col, 1.);\n\n    col = hueRotateYIQ(col, radians(48.));\n    col = 1.-col;\n    \n"
+	},
+	{
+		"name": "Disco",
+		"entry": "   \n    //Disco\n    vec3 p = npos();\n\n    vec3 p0  = p;\n    col = vec3(0);\n    for (float i = 0.0; i < 4.0; i++) {\n        p = fract(p * 1.5) - 0.5;\n\n        float d = length(p) * .667*ea(-.000125*length(p0));\n\n        vec3 color = palette(length(p0) + i*.4 + time*.4);\n\n        d = sin(d*8. + time)/8.;\n        d = abs(d);\n\n        d = pow(0.01 / d, 1.2);\n\n        col += color * d;\n    }\n    \n"
+	},
+	{
+		"name": "Disco II",
+		"entry": "   \n    //Disco II\n    vec3 p = npos();\n\n    vec3 p0  = p;\n\n    p = abs(p0);\n\n    col = vec3(0);\n    for (float i = 0.0; i < 4.0; i++) {\n        p = fract(p * 1.5) - 0.5;\n\n        float d = length(p) / absp(oe(1.*abs(p0)), 1./4.);\n\n        vec3 color = palette(length(p0) + i*.4 - time*.4);\n\n        d = sin(d*8. + time)/8.;\n        d = abs(d);\n\n        d = pow(0.012 / d, 1.25);\n\n        col += color * d;\n    }\n    \n"
+	},
+	{
+		"name": "Disco III",
+		"entry": "   \n    //Disco III\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n\n    vec3 p = abs(p0);\n\n    vec3 pb0 = p0 / baseColor(p0);\n    vec3 pb = p / baseColor(p);\n\n    float vor = voronoiPos(os(pb0)*pb0*12., 1.);\n\n    col = vor-baseColor(pb*E*vor);\n    col += inkPigment(1.);\n    \n"
+	},
+	{
+		"name": "Grid",
+		"entry": "\n   //Grid\n    col = meshFg;\n    float coeffLine = S/3.0;\n\n\t// Grid\n\tfloat gu = fract(vUV.x * P * uvCoeff.x);\n\tfloat gv = fract(vUV.y * Q * uvCoeff.y);\n\n\tfloat edgeU = 1.0 - (lineWidth * coeffLine * ((S-2.0)/6.0)) / P;\n    float edgeV = 1.0 - (lineWidth * coeffLine * ((S-2.0)/6.0)) / Q;\n    float fw = fwidth(vUV.x * P); // width of one pixel in UV space\n    float fh = fwidth(vUV.y * Q);\n    float lineU = smoothstep(edgeU - fw, edgeU + fw, gu);\n    float lineV = smoothstep(edgeV - fh, edgeV + fh, gv);\n    float line = min(lineU + lineV, 1.0);\n\n    if(line < 0.5) discard;  \n"
+	},
+	{
+		"name": "Hexagonal grid",
+		"entry": "\n    // Hexagonal grid\n    vec2 hexUV = vec2(vUV.x * uvCoeff.x, vUV.y * uvCoeff.y) * P;\n    float row = floor(hexUV.y);\n    if(mod(row, 2.0) > 0.5) hexUV.x += 1.0;\n    vec2 cell = fract(hexUV) - 0.5;\n    float d = sdHexagon(cell, 5.666/12.0);\n    // Only display the edges (d close to 0)\n    if(abs(d) > T + 0.05) discard;\n    col = 1.0-backgroundColor;\n"
+	},
+	{
+		"name": "Position-based grid",
+		"entry": "\n    // Position-based grid\n    float epaisseur = S/200.0;\n    vec3 pos = fract(npos(-1.) * P/8.0) - 0.5;\n    float tub = min(abs(pos.x*2.0), min(abs(pos.y), abs(pos.z)));\n    if(tub > epaisseur) discard;\n    col = 1.0-backgroundColor;\n"
+	},
+	{
+		"name": "Other grid",
+		"entry": "\n    // Other grid\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n\n    float t = -t / 64.;\n\n    p = abs(p);\n\n    col = v3(m(96.*v3(p.z*p.y+t, p.y*p.x-t, p.z*p.x+t)));\n\n    col = smoothstep(-1./8., 1./4., col);\n"
+	},
+	{
+		"name": "Curvatures",
+		"entry": "\n    //Curvatures\n    vec3 pos = opt1 == 1.0 ? vPosition : npos();\n    float lnpos = length(vNormal * pos);\n\n    // Isocourbes\n    float freq = S-.5; // nombre de bandes\n    float phase = fract(lnpos * freq);\n    float fw = fwidth(lnpos * freq);\n\n    // Ligne nette\n    float line = 1.0 - smoothstep(0.0, fw * 2.0, min(phase, 1.0 - phase));\n\n    // Glow autour des isocourbes\n    float glowSize = P/8.0;\n    float glow = 1.0 - smoothstep(0.0, fw * glowSize, min(phase, 1.0 - phase));\n\n    col = vec3(lnpos);\n\n    // Composition\n    vec3 glowColor = palette(lnpos) * (T+1.5); // surexposé pour l'effet lumineux\n    col = mix(col, glowColor, glow * 0.5);\n    col = mix(col, vec3(1.0), line * Q/64.0);\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Stained glass",
+		"entry": "\n    //Stained glass\n    col = vec3(1.6667);\n    float nb = 4.;\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5) * nb;\n\n    col *= .05 + tube(p, 1.667*length(c(pm(p*1.667)+t*.125)));\n\n    col *= rainbop(length(col), c(p*8.)*p*.5);\n\n    col *= pm(3.*col);\n\n"
+	},
+	{
+		"name": "Stained glass II",
+		"entry": "\n    //Stained glass II\n    col = vec3(1.6667);\n    float nb = 6.666667;\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5) * nb;\n\n    p = pm(p);\n    col *= tube(p, m(p*.25+g(p*.33)+t*.125));\n\n    col /= pm(rainbop(length(col), c(p*8.)*p*.5));\n\n    col *= 1.25-pm(eqPos(o(col*p*.25), m(col*p*.125)));\n\n    col *= pm(3.*col);\n\n"
+	},
+	{
+		"name": "Stained glass III",
+		"entry": "\n    //Stained glass III\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(1./10.*o(p*14.+t*.25));\n\n    vec3 paint = baseColor(p+0.*o(abs(p)*8.));\n    float vor = voronoiPos(p*1., .0);\n\n    for(float i = 1.; i < 6.; i+=1.){\n        paint = brushLayerAnim(paint/(1.+.0125*i), p, 2.*i*absp(.1, vor*i/5.), 1.90, geoTint, .2, 0.);\n    }\n    \n    col = paint;\n    col *= absp(m(p*8.), .03125);\n\n"
+	},
+	{
+		"name": "Checkerboard",
+		"entry": "\n    //Checkerboard\n    float val   = 0.1667 * m(6. * vPosition * (opt1 == 0.0 ? vec3(1.0) : vNormal), P/32.0, time);\n    float c     = S/2.0;\n    vec3 valCol = cpalette(val*c, cpalette(1.0/(c/2.0), heatmap(val*c)));\n\n    col = vec3(val > 0.0 ? valCol : vec3(1.0)-valCol);\n\n\n"
+	},
+	{
+		"name": "Simple",
+		"entry": "\n    //Simple\n\n"
+	},
+	{
+		"name": "Liqc",
+		"entry": "\n    //Liqc\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    col = liqc(o(p*12.));\n\n\n"
+	},
+	{
+		"name": "Liqc II",
+		"entry": "\n    //Liqc II\n    vec3 p0 = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 p  = abs(p0);\n\n    float val1 = m(p*8. + t/3.);\n    float val2 = o(p*12. + t/3.);\n\n    float val = min(val1, val2);\n    col = liqc(p*o(o(p*.5)+val-p*8.-t/3.), .5);\n\n\n"
+	},
+	{
+		"name": "Rosette",
+		"entry": "\n    //Rosette\n    vec3 p  = npos(-1.);\n    vec3 ps = nspos(-1.);\n\n    col += .5-o(ps*16.);\n\n"
+	},
+	{
+		"name": "FBM",
+		"entry": "\n    //FBM\n    float nb = 1. * (opt1 == 0. ? 1. : .5);\n    vec3 p = abs(npos()) * nb;\n\n    float ti = t/3.;\n\n    float fb = fbm(vec2(o(p*8.)));\n\n    col = vec3(0.5);\n    col -= o(8.*p*wrap(fb, 7./12.*fb));\n\n    col -= smoothstep(.5, .5, col);\n\n"
+	},
+	{
+		"name": "FBM guess",
+		"entry": "\n    //FBM guess\n    float nb = 1. * (opt1 == 0. ? 1. : .5);\n    vec3 p = abs(npos()) * nb;\n\n    float ti = t/3.;\n\n    float fb = fbm(vec2(o(p*8.), t+c(t)));\n\n    col = vec3(0.5);\n    col -= o(8.*p*wrap(fb, 7./12.*fb));\n\n    col -= smoothstep(.5, .5, col);\n    col -= max(smoothstep(.2, .6, col), smoothstep(.8, 1.125, col));\n    col *= 1.+max(smoothstep(.2, .6, col), smoothstep(.8, 1.125, col));\n\n"
+	},
+	{
+		"name": "FBM target",
+		"entry": "\n    //FBM target\n    float nb = 1. * (opt1 == 0. ? 1. : .5);\n    vec3 p = abs(npos()) * nb;\n\n    float ti = t/3.;\n\n    float val = length(c(p*8.));\n    vec3 valv = vec3(val);\n\n    float fb = fbm(vec2(val, tube(valv, W)));\n\n    col = vec3(0.5);\n    col -= os(8.*p*fb);\n\n    col -= smoothstep(.5, .5, col);\n    col -= max(smoothstep(.2, .6, col), smoothstep(.8, 1.125, col));\n\n"
+	},
+	{
+		"name": "FBM wrot",
+		"entry": "\n    //FBM wrot\n    float nb = 1. * (opt1 == 0. ? 1. : .5);\n    vec3 p = abs(npos()) * nb;\n\n    float ti = t/3.;\n\n    float val = length(c(p*8.));\n    vec3 valv = vec3(val);\n\n    float fb = fbm(vec2(val, tube(valv, W)));\n\n    vec3 pw = wrot(p, 0., 1., PI/2.);\n\n    col = vec3(0.5);\n    col -= os(8.*pw*fb);\n\n    col -= smoothstep(.5, .5, col);\n    col -= max(smoothstep(.2, .6, col), smoothstep(.8, 1.125, col));\n\n"
+	},
+	{
+		"name": "FBM wrot II",
+		"entry": "\n    //FBM wrot II\n    float nb = 1. * (opt1 == 0. ? 1. : .5);\n    vec3 p = abs(npos()) * nb;\n\n    float ti = t/3.;\n\n    vec3 pw  = wrot(p, 0., 1., -t/3.);\n    float fb = fbm(vec2(tube(pw, 4.), tube(pw, 4.)));\n\n    float vcol1 = m(16.*pw*fb-t/3.);\n    float vcol2 = o(16.*pw*fb-t/3.);\n\n    col = vec3(.45, .52, .55);\n    col -= min(vcol1, vcol2);\n\n    col -= smoothstep(.5, .5, col);\n    col -= max(smoothstep(.2, .6, col), smoothstep(.8, 1.125, col));\n\n"
+	},
+	{
+		"name": "Lines",
+		"entry": "\n    //Lines\n    float nb = opt1 == 0.0 ? 16. : 8.;\n\n    vec3 n  = vNormal * nb;\n    vec3 p  = npos() * nb;\n    vec3 ps = nspos() * nb;\n\n    vec3 na  = abs(n) + 1.;\n    vec3 pa  = abs(p) + 8.;\n    vec3 psa = abs(ps) + 8.;\n    \n    //col *= 24.*tube(col*p*2., o(p*.125));\n    col /= 2.*cos(8.*cpow(na.x/pa.z, na.y/pa.z));\n    col /= o(col, 8.);\n\n"
+	},
+	{
+		"name": "No pole",
+		"entry": "\n    //No pole\n    float nb = opt1 == 0.0 ? 16. : 8.;\n\n    vec3 n  = vNormal * nb;\n    vec3 p  = npos() * nb;\n    vec3 ps = nspos() * nb;\n\n    vec3 na  = abs(cos(2.*n)) + 5.;\n    vec3 pa  = abs(p*8.) + 10.;\n    vec3 psa = abs(ps) + 1.;\n    \n    //col -= 1.;\n    col *= E*cos(36.*cpow(cos(.5*na.x)/pa.z, na.y/pa.z));\n    col *= E*sin(6.*cpow(na.x/pa.z, na.y/pa.z));\n\n    col += 3.*tube(col, 1.);\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Ghost",
+		"entry": "\n    //Ghost\n    vec3 posN = normalize(vPosition);\n    if(length(posN) > length(vNormal)){ discard; }  \n"
+	},
+	{
+		"name": "Mother-of-pearl",
+		"entry": "\n    //Mother-of-pearl\n    vec3 pos  = npos() / (opt1 == 1.0 ? 8. : 1.);\n    col -= cos(2.*o(la(pos), length(ea(pos)), time));\n\n    col += tube(col, 2.);\n    col = 1.0 - col;   \n"
+	},
+	{
+		"name": "Log-Exp",
+		"entry": "\n    //Log-Exp\n    vec3 pos  = npos() / (opt1 == 1.0 ? 8. : 1.);\n    col -= cos(2.*o(la(.000333+pos*vNormal), length(ea(pos)), time));\n    col += abs(cos(3.*vNormal*pos));\n\n    col += tube(col, 2.);\n    col = 1.0 - col;\n     \n"
+	},
+	{
+		"name": "Butterfly",
+		"entry": "\n    //Butterfly\n    vec3 pos = npos() * P / (opt1 == 0. ? 32. : 96.);\n    col -= m(ea(pos*vNormal), 4., time);\n    col *= o(la(pos), 4., time);\n    col -= .5*cos(3.*col*vNormal*pos);\n\n    col += 2.*tube(col, 2.);\n     \n"
+	},
+	{
+		"name": "Sweet",
+		"entry": "\n    //Sweet\n    vec3 pos   = normalize(vPosition);\n    vec3 posN  = cross(vNormal, pos);\n    float posL = length(vPosition);\n    vec3 col1  = rainbop(posL, pos); \n    vec3 col2  = cpalette(posL, pos); \n\n    col = mix(col1, col2, pos);\n\n    col += tube(col, 2.);\n\n    col = 1.0 - col;\n     \n"
+	},
+	{
+		"name": "Lego",
+		"entry": "\n    //Lego\n    float nb = P/4.0;\n    vec3 pos = Q*floor(vPosition * nb)/(16.0*32.0);\n\n    pos = vec3(m(pos), o(pos), hc(pos));\n\n    vec3 col1 = rainbop(pos.x, pos);\n    vec3 col2 = cpalette(pos.y, pos);\n    vec3 col3 = rainbop(pos.z, pos);\n\n    col = 1.0-mix(col1, col2, Ts(0.5)*col3);\n"
+	},
+	{
+		"name": "Position",
+		"entry": "\n    //Position\n    col = 1.0-rainbow(length(vPosition));\n    col += 2.*tube(vPosition*col, 1.);\n\n"
+	},
+	{
+		"name": "Normal",
+		"entry": "\n    //Normal\n    col = vNormal;\n\n    \n"
+	},
+	{
+		"name": "Smooth",
+		"entry": "\n    //Smooth\n    vec3 p  = npos() / (opt1 == 1. ? .25 : .125);\n    vec3 n  = vNormal / (opt1 == 1. ? .25 : .125);\n\n    col /= 1.+(m(p)+m(n));\n\n    col -= .375+spec(col*1., 1.);\n\n    \n"
+	},
+	{
+		"name": "HDR",
+		"entry": "\n    //HDR\n    vec3 p  = npos() / (opt1 == 1. ? .25 : .125);\n    vec3 n  = vNormal / (opt1 == 1. ? .25 : .125);\n\n    col /= 1.+(m(p*2.)+o(n*2.));\n\n    col += tube(col, 2.);\n    col *= hdr(col, 1.);\n    \n"
+	},
+	{
+		"name": "Atmosphere",
+		"entry": "\n    //Atmosphere\n    vec3 col1 = palette(1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vWorldPosition)))); \n    vec3 col2 = rainbow(1.0 - abs(dot(normalize(vNormal), normalize(cameraPosition - vWorldPosition))));\n\n    col = mix(fract(col1*col2), col2, vPosition);\n\n    \n"
+	},
+	{
+		"name": "RotTile",
+		"entry": "   \n    //RotTile\n    col  = vec3(0.0); \n    vec3 col1 = col;\n    vec3 col2 = col;\n\n    vec3 pattern = rotateTilePattern(vUV, S);\n    vec2 st = pattern.xy;\n    \n    col = vec3(step(st.x,st.y));\n"
+	},
+	{
+		"name": "Hexagon",
+		"entry": "   \n    //Hexagon\n    vec2 hexUV = vec2(vUV.x * uvCoeff.x, vUV.y*uvCoeff.y) * P * 0.5;\n    float row = floor(hexUV.y);\n\n    vec2 cell = fract(hexUV) - 0.5;\n    col = vec3(0.0);\n\n    float d = sdHexagon(cell, 5.666/12.0);\n    col = vec3(smoothstep(0.042, 0.0, abs(d))); // contour\n    \n    if(col == vec3(0.0)){\n        col = palette(d+time*0.125);\n    }\n"
+	},
+	{
+		"name": "Carpet",
+		"entry": "   \n    //Carpet\n    vec3 p  = npos(-1.);\n    col += .0625*ec(-time+abs(p*8.), 1., 8.*m(p));\n    col -= .5*o(-time+abs(p*8.), 1., 8.*m(p));\n\n    col += .5*tube(col, 2.);\n    col  = 1. - col;\n\n    col = hueRotateYIQ(col, radians(212.));\n\n"
+	},
+	{
+		"name": "Carpet II",
+		"entry": "   \n    //Carpet II\n    vec3 p  = npos(-1.);\n    col -= cos(8.*o(p*2.));\n    col -= sin(8.*m(p*2.));\n    col -= lc(col);\n    col += .125*ec(1.25*cos(col*1.25));\n\n    col  = 1. - col;\n\n    col = hueRotateYIQ(col, radians(212.));\n\n"
+	},
+	{
+		"name": "Tubes",
+		"entry": "   \n    //Tubes\n    vec3 p  = npos(-1.);\n    col *= (8.*o(p*(3.+2.*abs(cos(.25*time))), 1., 0.*m(1.*p)));\n\n    col += tube(col, 2.);\n    //col  = 1. - col;\n\n    col = hueRotateYIQ(col, radians(212.));\n\n"
+	},
+	{
+		"name": "Ara",
+		"entry": "   \n    //Ara\n    vec3 pos  = npos();\n\n    float c = 2.72;\n    float k = 2.;\n    float w = 2.;\n\n    vec3 posN = vec3(\n        ol(w*la(pos) * cos(c*pos.z), k, time), \n        ol(w*la(pos) * cos(c*pos.z), k, time), \n        ml(w*la(pos) * cos(c*pos.z), k, time)\n    ) * P / 64.;\n\n    col = cos(1.618*posN)*sin(8.*pos);\n\n    col += tube(col, 1.);\n    col = hueRotateYIQ(col, radians(180.));\n\n"
+	},
+	{
+		"name": "Ara II",
+		"entry": "   \n    //Ara II\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    col = vec3(.5);\n\n    float ti = .5*PI + t * PI / 50.;\n\n    col *= mc(p, ms(p+ti)*2., oe(p*.5)*8., .0);\n\n    col /= absp(est(col, E, 1.), .075);\n    col -= .5*cpalette(m(col), p);\n\n"
+	},
+	{
+		"name": "MSC",
+		"entry": "   \n    //MSC\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    col = vec3(.5);\n\n    col *= 2./3. + msc(p, o(p*absp(c(p*2.)), 2./3.)*2., ms(p*c(p*.5))*8., .125);\n\n    col /= absp(est(exp(col*.03125), 2.76667, PI), .075);\n    col *= absp(cpalette(m(col*4.), p), 2./3.);\n\n    col = hueRotateYIQ(col, radians(333.));\n\n    col = (col - 0.5) * 1.25 + 0.5;\n\n"
+	},
+	{
+		"name": "Ccol",
+		"entry": "   \n    //Ccol\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.-abs(p0);\n\n    col = vec3(.5);\n\n    float val = oe(p*10./3., 1., 0.);\n\n    col *= val;\n\n    col = log(absp(ccol(\n        col,\n        c(col*4.),\n        ms(val*c(p*8.))*col\n    ), 2./3.));\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Ccol II",
+		"entry": "   \n    //Ccol II\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.-abs(p0);\n\n    col = vec3(.5);\n\n    vec3 val = (1.*mp(p * 8. * o(p*8.)));\n\n    col = val;\n\n    col = log(absp(ccol(\n        col,\n        col,\n        col*.125\n    ), 2./3.));\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Ccol III",
+		"entry": "   \n    //Ccol III\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.-abs(p0);\n\n    col *= o(p*4.)*soi(p*4., 2., 2.);\n\n    col /= 1./6.+ccol(\n        col*2./3.,\n        48.*mp(col*tube(col, 8.)),\n        col*col\n    );\n\n"
+	},
+	{
+		"name": "Glowy",
+		"entry": "   \n    //Glowy\n    vec3 pos = .42 * npos() * (1.5*P+2.) / (opt1 == 0.0 ? 2.0 : 6.0);\n\n    float val1 = m(pos*.41667, .5, .125*time);\n    float val2 = o(pos*.41667, .5, -.125*time);\n    float val3 = hc(pos*.41667, 2., .125*time);\n\n    vec3 val   = vec3(val1, val2, val3);\n    float valL = length(val);\n\n    col = 1.0 - cpalette(2.*cos(2.*valL), rainbop(valL, val));\n\n    col = hueRotateYIQ(col, radians(92.));\n"
+	},
+	{
+		"name": "Glowy II",
+		"entry": "   \n    //Glowy II\n    vec3 pos   = npos() * P / (opt1 == 0.0 ? 32.0 : 64.0);\n    float val1 = m(m(pos*12.), o(pos*16.), .5*ec(pos*.75));\n    float val2 = length(pos);\n    float val3 = o(pos*val2);\n\n    vec3 vCol   = vec3(val1, val2, val3);\n    float vColL = length(vCol);\n\n    col = rainbop(vColL, .5*cos(pos)*vCol+time*.33);\n\n    col += tube(col, 2.);\n\n    col = hueRotateYIQ(col, radians(128.));\n    col = 1.0 - col;\n    \n"
+	},
+	{
+		"name": "Glowy III",
+		"entry": "   \n    //Glowy III\n    vec3 p = npos() / P;\n    vec3 n = vNormal;\n    vec3 pn = p*n;\n    vec3 pdn = 8.*rainbop(dot(p, n), pn);\n\n    col /= 8.*(m(pdn, 5.*o(pdn*.5), time));\n    \n"
+	},
+	{
+		"name": "Glowy IV",
+		"entry": "   \n    //Glowy IV\n    float n = 2.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    float ti = t * .5;\n\n    p *= absp(.125*o(p*8.+t*.25));\n\n    vec3 paint = baseColor(p+0.*o(abs(p)*8.));\n    float vor = voronoiPos(p*16., .0);\n\n    for(float i = 1.; i < 6.; i+=1.){\n        paint = brushLayerAnim(paint/(1.+.0125*i), p, 2.*i*absp(.1, 0.), 1.90, geoTint, 0.2, 0.);\n    }\n    \n    col = paint;\n    \n    col *= .125+pm(1./48.*edge(paint, 16.));\n    \n"
+	},
+	{
+		"name": "Brush pattern",
+		"entry": "   \n    //Brush pattern\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.+abs(p0);\n\n    float val = o(p*12.+t/3.);\n\n    col += val;\n\n    vec3 brush = 1./3.*brushLayerAnim(col-2.*tube(col, 1.), p0*val, 6., E, 3.*col, .2, 3.);\n    brush /= brushLayerAnim(col-1.*tube(col, 12.), p*val, 2., E, 3.*col, .2, 3.);\n\n    col = ccol(\n        brush*2.,\n        1./6.*c(brush*6.),\n        brush\n    );\n    \n"
+	},
+	{
+		"name": "Brush pattern II",
+		"entry": "   \n    //Brush pattern II\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.+abs(p0);\n                         // position monde\n    vec3 tint = mix(vec3(1.0), col, 0.8);        // ex. dérivé de K ou de N\n\n    p0 *= o(p*8.+t/3.);\n\n    col = baseColor(p0);                                      // imprimatura\n    col = brushLayerAnim(col, p0,  2.0, 0.95, tint, 0.40, 0.50);  // masses\n    col = brushLayerAnim(col, p0,  5.0, 0.80, tint, 0.16, 0.75);  // modelé\n    col = brushLayerAnim(col, p0, 12.0, 0.55, tint, 0.07, 1.10);  // touches fines\n\n\n    col *= .125+edge(col, .5);\n    col -= 1.+tube(col, 4.);\n    \n"
+	},
+	{
+		"name": "Brush pattern III",
+		"entry": "   \n    //Brush pattern III\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.+abs(p0);\n                         \n    vec3 tint = mix(vec3(1.0), col, 0.8);\n\n    p0 *= o(p*8.+1.*t/3.);\n\n    col = .05*baseColor(p0);\n    \n    float cf = 3./6.*absp(la(ol(col*2.)));\n    \n    col = brushLayerAnim(col, p0, 24., .125, tint-cf, E, .0);\n    col = brushLayerAnim(col, p0,  6., .5, tint-cf, .0, 0.5);\n    col = brushLayerAnim(col, p0,  2., .5, tint-cf, .0, 0.5);\n    col *= brushLayerAnim(col, p0, 4., .5, tint-cf, .0, .0);\n    \n    col *= .125+edge(col, .5);\n    col = ccol(col);\n    \n"
+	},
+	{
+		"name": "Fract pattern",
+		"entry": "   \n    //Fract pattern\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = abs(p0);\n\n    p = wrot(p, 0., 2.*maxv(p), PI, 0., -1., 1.);\n\n    col = v3(os(p*4. + t/4.));\n\n    col += .2*liq(col*maxv(p), 8.*maxv(p), 4., 8.);\n    \n"
+	},
+	{
+		"name": "Fract pattern II",
+		"entry": "   \n    //Fract pattern II\n    float n = 5./3.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.+abs(p0);\n\n    p = wrap(p, .75*maxv(p));\n\n    float val = oe(p*5., 1., t);\n                         \n    col *= val;\n\n    col -= .5*absp(palette(length(col)), 2./3.);\n    \n"
+	},
+	{
+		"name": "Fract pattern III",
+		"entry": "   \n    //Fract pattern III\n    float n = 5./3.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = ((npos()) * nb);\n    vec3 p  = 1.+abs(p0);\n\n    p = wrap(p, absp(.75*maxv(p), -.75));\n                         \n    col /= 2./3./m(p*8.+t);\n\n    col *= .5 + cpalette(0., p);\n\n    col += la(col)/E;\n    \n"
+	},
+	{
+		"name": "Harlequin",
+		"entry": "   \n    //Harlequin\n    float nb = 16.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.5);\n\n    vec3 pv = abs(p);\n\n    vec4 vorC = voronoiCellAnim(p, 2.);\n\n    float vor = vorC.w;\n    vec3 vorv = vorC.xyz;\n\n    vec3 brush = brushLayerAnim(vec3(0.), vorv, 1., vor, vec3(E), 1., 2.);\n\n    col = vec3(1.);\n    col *= brush;\n\n"
+	},
+	{
+		"name": "Harlequin II",
+		"entry": "   \n    //Harlequin II\n    float nb = 16.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.5);\n\n    vec3 pv = abs(p);\n\n    float vorS = voronoiPos(p, 1.);\n\n    vec4 vorC = voronoiCellAnim(p, 2.);\n\n    float vor = vorC.w-vorS;\n    vec3 vorv = vorC.xyz;\n\n    vec3 brush = brushLayerAnim(vec3(0.), vorv, 1., vor, vec3(6.), 0., 2.);\n\n    col = vec3(1.);\n    col *= brush;\n\n"
+	},
+	{
+		"name": "Harlequin III",
+		"entry": "   \n    //Harlequin III\n    float nb = 16.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.5);\n\n    vec3 pv = abs(p);\n\n    float vorS = voronoiPos(p, 1.);\n    vec4 vorC  = voronoiCellAnim(p, 2.);\n\n    float vor = vorC.w-.5*c(vorS);\n    vec3 vorv = vorC.xyz;\n\n    vec3 brush = brushLayerAnim(vec3(0.), vorv, 1., vor, vec3(6.), 0., 2.);\n\n    col = vec3(1.);\n    col *= brush;\n\n"
+	},
+	{
+		"name": "Harlequin IV",
+		"entry": "   \n    //Harlequin IV\n    vec3 p = npos()*PI;\n\n    col += .333*exp(PI*c(p));\n    col += o(2.*PI*s(p), .6667, 0.);\n    \n\n    col *= .125-tube(col*p, PI/4.);\n\n    col += rainbop(length(p/PI), p*col*2.);\n    \n"
+	},
+	{
+		"name": "Truchet",
+		"entry": "   \n    //Truchet\n    vec2 scale  = vec2(P*uvCoeff.x, P*uvCoeff.y);\n    vec2 cell   = floor(vUV * scale);\n    vec2 uv     = fract(vUV * scale)-0.5;\n    float d     = length(uv);\n    float index = hash21(cell);\n\n    float rad = 0.5;\n    float thickness = 0.1;\n\n    col   = vec3(truchet(uv, index, rad, thickness));\n    float lCol = length(col);\n\n    if(lCol < 0.125){ discard; }\n\n    col = meshFg;\n\n\n"
+	},
+	{
+		"name": "FractUV",
+		"entry": "\n    // FractUV\n    float scale = 24.0;\n    float ratio = 2.0;\n\n    vec2 uv     = vec2(vUV.x*ratio,vUV.y)*scale; \n    vec2 cellUv = fract(uv)-0.5;\n    vec2 cellId = floor(uv);\n    float d     = length(cellUv);\n    float index = hash21(cellId);\n    \n    float valCol = d+0.125*time;\n\n    vec3 col1 = palette(valCol-index);\n    vec3 col2 = rainbow(valCol+index);\n\n    col = mix((0.66+Tc(0.33))*col1, (0.33+Ts(0.42))*col2, cross(col1, col2));\n    \n    if(length(col) > 1.0){\n        col /= 1.414;\n    }\n    \n    \n    \n    \n"
+	},
+	{
+		"name": "Voronoi",
+		"entry": "\n    //Voronoi\n    float nb = 8.;\n    vec3 p   = npos(-1.) * (opt1 == 0. ? nb : nb*2.);\n\n    col *= voronoiPos(p , 0.6);\n\n"
+	},
+	{
+		"name": "Voronoi Orange",
+		"entry": "\n    //Voronoi Orange\n    float n = 1.;\n    float nb = opt1 == 0. ? n*.5 : n*1.;\n    vec3 nrm = normalize(vNormal);\n    vec3 geoTint = vec3(0.6) + 0.4 * nrm;\n    vec3 p0 = ((npos(-1.)) * nb);\n    vec3 p  = abs(p0);\n\n    vec3 pw = wrap(p-t*.0125, 6.);\n\n    float vor = 1.;\n    for(float i = 1.; i <= 4.; i++){\n        vor *= (2./(3.+i*.5))*log(4.*i*voronoiPos(p0*i*5., 1.));\n    }\n\n    col += 1./2.25*spec(col, 3.*cos(2./3.*vor+PI*log(col*12.+vor*E)), 5./3.);\n\n"
+	},
+	{
+		"name": "Voronoi Harlequin",
+		"entry": "\n    //Voronoi Harlequin\n    float nb = 32.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.5);\n\n    vec3 pv = p*(tanh(4.*p));\n\n    //float vorS = voronoiPos(p, 1.);\n    vec4 vorC  = voronoiCellAnim(p, 2.);\n\n    float vor = vorC.w;\n    vec3 vorv = vorC.xyz;\n\n    vec3 brush = brushLayerAnim(vec3(0.), vorv, 1., c(vor), vec3(6.), 0., 2.);\n\n    col = brush;\n\n    col += o(pv*.5+t*.5);\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Voronoi Harl Wavy",
+		"entry": "\n    //Voronoi Harl Wavy\n    float nb = 12.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.5);\n\n    vec3 pv = p*(tanh(4.*p));\n\n    float speed = 1.;\n\n    float vorS = voronoiPos(p*4., speed);\n    vec4 vorC  = voronoiCellAnim(p, speed);\n\n    float vor = vorC.w;\n    vec3 vorv = vorC.xyz;\n\n    vec3 brush = brushLayerAnim(vec3(0.), vorv, 1., c(vor), vec3(6.), 0., speed);\n\n    col = brush;\n\n    col += .1*o(8.*pv+t*.5);\n\n    col /= 1.25+tube(col*vorS*2., 1./vorS);\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "VorInVor",
+		"entry": "\n    //VorInVor\n    float nb = 6.;\n    vec3 p = npos(-1.) * (opt1 == 1. ? nb : nb*.5);\n\n    vec3 pv = p*(tanh(4.*p));\n\n    float speed = .75;\n\n    float vorS = voronoiPos(p*8., speed);\n    vec4 vorC  = voronoiCellAnim(p, speed);\n\n    float vor = vorC.w;\n    vec3 vorv = vorC.xyz;\n    float lv  = length(vorv);\n\n    vec3 brush = brushLayerAnim(vec3(vorS, vorS, vorS), vorv, 1., vor*lv*.333, vec3(5., 5., 5.), 0., speed);\n\n    col = brush;\n\n    col /= 1.+tube(col, lv);\n    col *= 1.+1./300.*edge(col, lv);\n\n    col = 1. - col;\n\n"
+	},
+	{
+		"name": "Voronoi II",
+		"entry": "\n    //Voronoi II\n    float nb = 8.;\n    vec3 p   = npos(-1.) * (opt1 == 0. ? nb : nb*2.);\n\n    p = pm(p);\n    col *= voronoiPos(p , 0.6) + o(p+t);\n\n\n"
+	},
+	{
+		"name": "Voronoi III",
+		"entry": "\n    //Voronoi III\n    col = .5*vec3(.1875, .25, .333);\n    float n = 24.;\n    float nb = opt1 == 0. ? n*.5 : n*1.;\n    vec3 p0 = ((npos(-1.)) * nb);\n    vec3 p  = abs(p0);\n\n    float vor =  voronoiPos(p0, 1.);\n\n    col += (cpalette(vor, col*col*3.));\n\n\n"
+	},
+	{
+		"name": "Voronoi IV",
+		"entry": "\n    //Voronoi IV\n    col = .5*vec3(.1875, .25, .333);\n    float n = 3.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n\n    for(float i =1.; i < 5.; i+=1.){\n        float vor = voronoiPos(p*(pm(msi(p+t/(4.*i), 2., 2.))), .5);\n        col *= c(.5*vor/i);\n        col *= .888+tube(col, i*.111);\n        col *= rainbop(vor, col*c(col*4.));\n        float lcol = length(col);\n        col *= 1.+.888*eqPos(c(lcol*i*.5), i*.33);\n    }\n\n\n"
+	},
+	{
+		"name": "Voronoi V",
+		"entry": "\n    //Voronoi V\n    col = .5*vec3(.1875, .25, .333);\n    float n = 12.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n\n    float vorE = exp(voronoiPos(p, .5));\n    float vorL = log(voronoiPos(p, .5)); \n\n    col /= (o(p*pm(mix(vorE*.5, vorL*.5, Ts(.5)))));\n\n\n"
+	},
+	{
+		"name": "Voronoi VI",
+		"entry": "\n    //Voronoi VI\n    col = .5*vec3(.1875, .25, .333);\n    float n = 24.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n\n    float vor = voronoiPos(p+o(p), .5);\n\n    col *= -8.*c(vor*3.6667);\n\n\n"
+	},
+	{
+		"name": "Voronoi Sun",
+		"entry": "\n    //Voronoi Sun\n    col = vec3(.5, .0888, .41667);\n    float nb = 1.;\n    vec3 p   = npos(-1.) * (opt1 == 0. ? nb : nb*2.);\n    vec3 ps  = nspos(-1.) * (opt1 == 0. ? nb : nb*2.);\n\n    vec3 pa = pm(p);\n\n    for(float i = 1.; i < 5.; i+=1.){\n        col /= .5 + voronoiPos(p, .5);\n        \n        p*=PI;\n    }\n\n    col *= pm(cpow(col, PI*1.));\n    col = hueRotateYIQ(col, radians(312.));\n    col = (col - 0.5) * 1.12 + 0.5;\n\n\n"
+	},
+	{
+		"name": "P, pa , po",
+		"entry": "\n    //P, pa , po\n    col = .5*vec3(.1875, .25, .333);\n    float n = 8.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n\n    float ti = t * .125;\n\n    vec3 pa = abs(p);\n    vec3 po = pm(p);\n\n    col += m(p);\n    col += m(pa);\n    col += m(po);\n\n\n"
+	},
+	{
+		"name": "P, pa , po II",
+		"entry": "\n    //P, pa , po II\n    col = .5*vec3(.1875, .25, .333);\n    float n = 12.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n\n    float ti = t * .125;\n\n    vec3 pa = abs(p);\n    vec3 po = pm(p);\n\n    col += m(go(p, .1667, .333)+ti);\n    col *= o(go(pa, .5, .25)+ti);\n    col -= m(go(po, .333, .666)+ti);\n\n    col += .01*edge(col, .5);\n\n\n"
+	},
+	{
+		"name": "P, pa , po III",
+		"entry": "\n    //P, pa , po III\n    col = E*vec3(1./2., 1./4., 1./3.);\n    float n = 12.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n\n    float ti = t * .125;\n\n    vec3 pa = abs(p);\n    vec3 po = pm(p);\n\n    col += m(p+t*.5);\n    col += m(2.*p+t*.75);\n    col += m(p+t*.25);\n\n    col -= tube(col, .5);\n    col += .01*edge(col, .5);\n    col += tube(col, 1.5);\n\n\n"
+	},
+	{
+		"name": "Pinkclass",
+		"entry": "\n    //Pinkclass\n    col = E*vec3(1./2., 1./4., 1./3.);\n    float n = 8.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p  = abs((npos()) * nb);\n\n    float ti = t * .125;\n\n    vec3 pa = abs(p);\n    vec3 po = pm(p);\n\n    float vor = voronoiPos(p, .5);\n\n    col += m(p);\n\n    col -= tube(col, 1.);\n    col += .01*edge(col, 1.5);\n    col += tube(col, 1.5);\n\n\n"
+	},
+	{
+		"name": "Pinkclass-GoM",
+		"entry": "\n    //Pinkclass-GoM\n    col = E*vec3(2./3., 1./6., 1./4.);\n    float n = 1.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = npos() * nb;\n    vec3 p  = abs(p0);\n\n    float ti = t * .125;\n\n    p = wrot(p, 0., 1./8., PI);\n    p = go(p, .2*o(p+t*.25), .125);\n\n    float vor = voronoiPos(p*48., 4.);\n\n    float np = noise_perlin(p);\n\n    vec3 pv = p * np;\n\n    col *= m(96.*pv+t);\n\n    col -= .05*liq(col);\n\n    float tub = tube(v3(vor), .333);\n\n    col = min(col+tub/E, col*tub);\n\n    vec3 fcol = v3(.2, .2, .8);\n\n    col *= min(fcol, col.x);\n\n    col += .05*liq(v3(m(96.*pv+t)), 24., 3., 1.);\n\n\n"
+	},
+	{
+		"name": "Triketra",
+		"entry": "\n    //Triketra\n    col = E*vec3(2./3., 1./6., 1./4.);\n    float n = 8.;\n    float nb = opt1 == 1. ? n*.5 : n*1.;\n    vec3 p0 = npos() * nb;\n    vec3 p  = abs(p0);\n\n    float ti = t * .125;\n\n    vec3 p1 = wrotSin(p, t/24., 1./48., PI);\n    vec3 p2 = wrotSin(p, t/24., 1./24., PI);\n\n    col = v3(os(-t/3.+3.*p2*maxv(p1/6.)));\n\n    col += .25*liq(inkAbsorb(col, p/8., 1.), 1./3., 2., 2.);\n\n\n"
+	},
+	{
+		"name": "Random Perlin",
+		"entry": "\n    //Random Perlin\n    float c = noise_perlin(S/12.0*2.7*vPosition+time*0.25);\n    float k = S/4.0;\n    vec3 col1 = rainbow(c*k*0.75);\n    vec3 col2 = palette(c*k*0.5);\n\n    col = cross(col1, col2);\n"
+	},
+	{
+		"name": "Starfield",
+		"entry": "\n    //Starfield\n    vec3 p = npos(-1.) * (opt1 == 0.0 ? 1. : 2.);\n    vec3 blend = abs(normalize(vNormal));\n    blend = pow(blend, vec3(8.0));\n    blend /= (blend.x + blend.y + blend.z);\n\n    float NUM_LAYERS = 3.0;\n    float t = time*0.005;\n\n    vec3 colXY = vec3(0.0);\n    vec3 colXZ = vec3(0.0);\n    vec3 colYZ = vec3(0.0);\n    for(float i=0.; i<1.; i+=1./NUM_LAYERS){\n        float depth = fract(i+t);\n        float scale = mix(20., .5, depth);\n        float fade = depth*smoothstep(1.,.9,depth);\n        float off = i*453.2-time*.05;\n        if(blend.z > 0.05) colXY += StarLayer(p.xy*scale+off)*fade;\n        if(blend.y > 0.05) colXZ += StarLayer(p.xz*scale+off)*fade;\n        if(blend.x > 0.05) colYZ += StarLayer(p.yz*scale+off)*fade;\n    }\n\n    col = (colXY*blend.z + colXZ*blend.y + colYZ*blend.x) * 1.37 * (6.0/NUM_LAYERS);\n    col += tube(col, 1.618);\n\n"
+	},
+	{
+		"name": "Grid uvParams",
+		"entry": "\n    //Grid uvParams\n    vec2 uv = vUVParams * uvParamsCoeff;\n    vec3 val1 = heatmap(cos(uv.x*P/2.0));\n    vec3 val2 = heatmap(cos(uv.y*P/2.0));\n\n    col = val1 + val2;\n    col += .5*tube(col, 0.5);\n\n"
+	},
+	{
+		"name": "Liquid",
+		"entry": "\n    //Liquid\n    vec3 pL = vec3(.125, .75, .5) + (vPosition - vec3(.125, .75, .5)) * .03;\n    float T = time * .25;\n\n    vec3 c = clamp(1. - .7 * vec3(\n        length(pL - vec3(.1, 0, .5)),\n        length(pL - vec3(.9, 0, .5)),\n        length(pL - vec3(.5, 1, .5))\n        ), 0., 1.) * 2. - 1.;\n\n    vec3 c0 = vec3(0);\n    float w0 = 0.;\n    const float N = 16.;\n    for (float i = 0.; i < N; i++)\n    {\n        float wt = (i * i / N / N - .2) * .3;\n        float wp = 0.5 + (i + 1.) * (i + 1.5) * 0.001;\n        float wb = .05 + i / N * 0.1;\n\n        // Trois directions tournantes dans l'espace 3D, différentes par itération\n        float a1 = i * 2.399;          // angle 1 (~137°, golden angle pour décorréler)\n        float a2 = i * 1.733 + 1.0;    // angle 2\n        float a3 = i * 3.111 + 2.0;    // angle 3\n        vec3 d1 = vec3(cos(a1), sin(a1) * cos(a2), sin(a1) * sin(a2));\n        vec3 d2 = vec3(sin(a2) * cos(a3), cos(a2), sin(a2) * sin(a3));\n        vec3 d3 = vec3(sin(a3), sin(a1) * sin(a3), cos(a3));\n\n        float g1 = dot(pL, d1) * 23. * wp;\n        float g2 = dot(pL, d2) * 15. * wp;\n        float g3 = dot(pL, d3) * 17. * wp;\n\n        c.zx = rotL(c.zx, 1.6 + T * 0.65 * wt + g1);\n        c.xy = rotL(c.xy, c.z * c.x * wb + 1.7 + T * wt + g2);\n        c.yz = rotL(c.yz, c.x * c.y * wb + 2.4 - T * 0.79 * wt + g3);\n        c.zx = rotL(c.zx, c.y * c.z * wb + 1.6 - T * 0.65 * wt + g1);\n        c.xy = rotL(c.xy, c.z * c.x * wb + 1.7 - T * wt + g2);\n\n        float w = (1.5 - i / N);\n        c0 += c * w;\n        w0 += w;\n    }\n    c0 = c0 / w0 * 2. + .5;\n    c0 *= .5 + dot(c0, vec3(1, 1, 1)) / sqrt(3.) * .5;\n    c0 += pow(length(sin(c0 * PI * 4.)) / sqrt(3.) * 1.0, 20.) * (.3 + .7 * c0);\n\n    col = c0;\n\n"
+	},
+	{
+		"name": "Liquid II",
+		"entry": "\n    //Liquid II\n    vec3 pL = vec3(.125, .75, .5) + (vPosition - vec3(.125, .75, .5)) * .03;\n    float T = time * .25;\n\n    vec3 c = clamp(1. - .7 * vec3(\n        length(pL - vec3(.1, 0, .5)),\n        length(pL - vec3(.9, 0, .5)),\n        length(pL - vec3(.5, 1, .5))\n        ), 0., 1.) * 2. - 1.;\n\n    vec3 c0 = vec3(0);\n    float w0 = 0.;\n    const float N = 16.;\n    for (float i = 0.; i < N; i++)\n    {\n        float wt = (i * i / N / N - .2) * .3;\n        float wp = 0.5 + (i + 1.) * (i + 1.5) * 0.001;\n        float wb = .05 + i / N * 0.1;\n\n        // Trois directions tournantes dans l'espace 3D, différentes par itération\n        float a1 = i * 2.399;          // angle 1 (~137°, golden angle pour décorréler)\n        float a2 = i * 1.733 + 1.0;    // angle 2\n        float a3 = i * 3.111 + 2.0;    // angle 3\n        vec3 d1 = vec3(cos(a1), sin(a1) * cos(a2), sin(a1) * sin(a2));\n        vec3 d2 = vec3(sin(a2) * cos(a3), cos(a2), sin(a2) * sin(a3));\n        vec3 d3 = vec3(sin(a3), sin(a1) * sin(a3), cos(a3));\n\n        float g1 = dot(pL, d1) * 23. * wp;\n        float g2 = dot(pL, d2) * 15. * wp;\n        float g3 = dot(pL, d3) * 17. * wp;\n\n        c.zx = rotL(c.zx, 1.6 + T * 0.65 * wt + g1);\n        c.xy = rotL(c.xy, c.z * c.x * wb + 1.7 + T * wt + g2);\n        c.yz = rotL(c.yz, c.x * c.y * wb + 2.4 - T * 0.79 * wt + g3);\n        c.zx = rotL(c.zx, c.y * c.z * wb + 1.6 - T * 0.65 * wt + g1);\n        c.xy = rotL(c.xy, c.z * c.x * wb + 1.7 - T * wt + g2);\n\n        float w = (1.5 - i / N);\n        c0 += c * w;\n        w0 += w;\n    }\n    c0 = c0 / w0 * 2. + .5;\n    c0 *= .5 + dot(c0, vec3(1, 1, 1)) / sqrt(3.) * .5;\n    c0 += .25*pow(length(sin(c0 * PI * 4.)) / sqrt(3.) * 1.0, 20.) * (.3 + .7 * c0);\n\n    vec3 p = npos();\n    p = abs(p);\n\n    float vor = voronoiPos(p*32., 1.);\n\n    col = min(c0, c0+2./3.*o(vor+p*12.+t));\n\n"
+	},
+	{
+		"name": "Porcelain",
+		"entry": "\n    //Porcelain\n    // =======================================================\n    // 1. Vecteurs de base\n    // =======================================================\n    vec3 V = normalize(cameraPosition - vWorldPosition);\n    vec3 L = normalize(lampPosition - vWorldPosition);\n\n    // Normale screen-space (fidèle à la géométrie GPU)\n    vec3 dpdx = dFdx(vWorldPosition);\n    vec3 dpdy = dFdy(vWorldPosition);\n    vec3 N = normalize(cross(dpdx, dpdy));\n    if (dot(N, V) < 0.0) N = -N;\n\n    // =======================================================\n    // 2. Courbure gaussienne & moyenne (screen-space)\n    // =======================================================\n    vec3 d2pdx2  = dFdx(dpdx);\n    vec3 d2pdy2  = dFdy(dpdy);\n    vec3 d2pdxdy = dFdx(dpdy);\n\n    float D = dot(dpdx, dpdx);\n    float F = dot(dpdx, dpdy);\n    float G = dot(dpdy, dpdy);\n\n    float e = dot(N, d2pdx2);\n    float f = dot(N, d2pdxdy);\n    float g = dot(N, d2pdy2);\n\n    float denom = D * G - F * F;\n    float gaussK = (denom != 0.0) ? (e * g - f * f) / denom : 0.0;\n    float meanH  = (denom != 0.0) ? (e * G - 2.0 * f * F + g * E) / (2.0 * denom) : 0.0;\n\n    // =======================================================\n    // 3. AO depuis la courbure\n    // =======================================================\n    float aoLoGauss = (P != 0.0) ? P : -2.0;\n    float aoHiGauss = (Q != 0.0) ? Q : 0.5;\n\n    float aoFromGauss = smoothstep(aoLoGauss, aoHiGauss, gaussK);\n    float aoFromMean  = smoothstep(-3.0, 1.0, meanH);\n    float aoStrength  = (opt3 != 0.0) ? opt3 : 0.6;\n    float ao = mix(1.0, aoFromGauss * aoFromMean, aoStrength);\n\n    // =======================================================\n    // 4. Éclairage\n    // =======================================================\n\n    // Wrap diffuse (faux SSS)\n    float wrap = (opt2 != 0.0) ? opt2 : 0.3;\n    float NdotL = dot(N, L);\n    float diffuse = max(0.0, (NdotL + wrap) / (1.0 + wrap));\n\n    // Atténuation distance lampe\n    float dist = length(lampPosition - vWorldPosition);\n    float atten = lampIntensity / (1.0 + dist * dist / (lampRadius * lampRadius));\n\n    // Blinn-Phong spéculaire\n    vec3 H = normalize(L + V);\n    float NdotH = max(0.0, dot(N, H));\n    float spec = pow(NdotH, lampSpecularPower) * lampSpecularIntensity;\n\n    // Fresnel rim\n    float fresnelPow = (opt1 != 0.0) ? opt1 : 3.0;\n    float NdotV = max(0.0, dot(N, V));\n    float fresnel = pow(1.0 - NdotV, fresnelPow);\n\n    // =======================================================\n    // 5. Composition\n    // =======================================================\n    vec3 rimColor = meshFg;\n    vec3 specColor = mix(vec3(0.9, 0.95, 1.0), meshFg, 0.3);\n\n    // Ambient\n    col = meshBg * 0.12;\n\n    // Diffuse + AO + atténuation lampe\n    col += meshBg * diffuse * ao * atten;\n\n    // Spéculaire\n    col += specColor * spec * atten;\n\n    // Fresnel rim\n    col += rimColor * fresnel;\n\n    // Teinte chaude dans les creux\n    float cavity = 1.0 - aoFromGauss;\n    col += vec3(0.05, 0.03, 0.01) * cavity;\n\n    // Contraste\n    col = (col - 0.5) * colorContrast + 0.5;\n\n    // Tone mapping + gamma\n    col = col / (col + vec3(1.0));\n    col = pow(col, vec3(1.0 / 2.2));\n\n"
+	},
+	{
+		"name": "Chenese ink Claude",
+		"entry": "\n    //Chenese ink Claude\n    // Encre de Chine (水墨). Le principe : la forme ne fabrique pas des ombres, elle\n    // réclame de l'encre ; le pinceau la pose en traits, le papier la boit.\n    //   opt1 : domaine du geste — sphère unité (défaut) ou espace objet, traits plus serrés\n    //   opt2 : pinceau sec 枯筆 au lieu du lavis mouillé 濕筆\n    //   opt3 : encre fraîche — la diffusion continue de travailler\n    //   S : échelle du geste | T : charge d'encre | P : grain du papier | Q : nombre de tons\n\n    // ---------- 1. Repère ----------\n    vec3 Vw = normalize(cameraPosition - vWorldPosition);\n    vec3 Nw = normalize(vNormal);\n    if (dot(Nw, Vw) < 0.0) Nw = -Nw;\n    vec3 Lw = normalize(lampPosition - vWorldPosition);\n\n    vec3 p = npos();\n\n    float gesture   = max(abs(S), 1.0) * 0.17;   // échelle des lavis\n    float brushFreq = gesture * 9.0;             // largeur des traits\n    float grainFreq = max(abs(P), 8.0);          // finesse du papier\n    float tones     = clamp(floor(abs(Q) / 12.0), 3.0, 8.0);\n\n    // ---------- 2. Diffusion capillaire ----------\n    // Le domaine est déplacé par un bruit : toute frontière d'encre se digite au lieu de\n    // rester nette, comme un trait qui remonte dans les fibres du papier.\n    float flow = t * (opt3 == 1.0 ? 0.05 : 0.0);\n    vec3  bled = p + 0.24 * (vec3(inkTurbulence(p * 2.6 + flow,       3.0),\n                                  inkTurbulence(p * 2.6 + 7.1 + flow, 3.0),\n                                  inkTurbulence(p * 2.6 + 3.3 + flow, 3.0)) - 0.4);\n\n    // ---------- 3. La carte du geste ----------\n    // Deux coordonnées orthogonales dont l'orientation dérive lentement : leurs lignes de\n    // niveau restent localement parallèles, comme des passages de pinceau. Elles sont\n    // prises sur p et non sur bled — déformer la carte elle-même ferait tourner les traits\n    // sur eux-mêmes et marbrerait tout. La bavure n'intervient qu'à l'échelle du bord.\n    float ang = 1.3 * (inkFbm(p * 0.28, 2.0) - 0.5);\n    vec3  q   = rotAxis(vec3(0.35, 1.0, 0.20), ang) * p;\n\n    // Une ondulation large — plus large qu'un trait, sinon on marbre — courbe toute la\n    // famille de traits d'un seul mouvement.\n    float across = q.y + 0.30 * inkFbm(p * 0.55,        2.0) + 0.72 * (bled.y - p.y);\n    float along  = q.x + 0.30 * inkFbm(p * 0.55 + 41.7, 2.0) + 0.72 * (bled.x - p.x);\n\n    // ---------- 4. Ce que la forme réclame ----------\n    // Le peintre ne dégrade pas la lumière : il charge le cœur de l'ombre, les replis et\n    // le contour, et laisse respirer tout le reste (留白).\n    float shade   = 1.0 - clamp(0.5 + 0.5 * dot(Nw, Lw), 0.0, 1.0);\n    float core    = smoothstep(0.42, 1.0, shade);\n    float cavity  = smoothstep(0.05, -0.4, inkCurvature(vWorldPosition, Nw));\n    float contour = pow(1.0 - max(dot(Nw, Vw), 0.0), 4.0);              // 骨法用筆, le trait d'ossature\n\n    // Le lavis porte la composition : c'est lui qui décide des grandes réserves de papier.\n    float wash   = inkContrast(inkBleed(bled * gesture, 1.6, 3.0), 1.8);\n    float weight = 0.62 * wash * (0.35 + 0.50 * core + 0.90 * cavity);\n    weight = clamp(weight + 0.55 * T, 0.0, 1.0);\n\n    // ---------- 5. Le geste ----------\n    // Le pinceau ne dilue pas son encre : pour foncer, le peintre pose PLUS de traits,\n    // plus serrés. C'est donc le seuil qui descend quand la forme réclame, et les traits\n    // se rejoignent d'eux-mêmes en masse noire — sans jamais devenir un dégradé.\n    float band = inkContrast(inkStroke(across, along, 6.0, brushFreq, 3.0), 2.3);\n\n    // Pression du poignet : elle varie vite LE LONG du trait et lentement en travers, donc\n    // chaque trait enfle, s'amincit, puis se lève du papier. C'est l'attaque et la sortie\n    // du geste, au lieu d'un ruban d'épaisseur constante.\n    float press = inkFbm(vec2(across * brushFreq * 0.30, along * brushFreq * 1.10), 2.0);\n    float load  = clamp(weight * (0.40 + 1.30 * press), 0.0, 1.0);\n\n    // En vue rasante la période d'un trait tombe sous le pixel. Plutôt que de laisser le\n    // motif grésiller, on le fond vers son propre taux de couverture : c'est ce que voit\n    // l'œil qui recule devant une peinture.\n    float crisp = 1.0 - smoothstep(0.35, 1.0, fwidth(across) * brushFreq);\n    float thr   = mix(0.97, 0.26, load);\n    float touch = mix(load, smoothstep(thr, thr + 0.18, band), crisp);\n\n    float density = touch * (0.30 + 0.80 * load);\n    density += 0.30 * weight * wash;                    // le lavis dormant sous les traits\n\n    // 焦墨, l'encre brûlée : quelques traits partent au noir franc. Sans eux tout reste en\n    // demi-teinte et le dessin perd son ossature.\n    density += 0.60 * smoothstep(0.86, 0.98, band) * smoothstep(0.12, 0.50, load);\n    density += 0.85 * contour * (0.30 + 0.70 * band);   // le contour est peint, pas calculé\n    density += 0.14 * (inkTurbulence(bled * gesture * 2.6, 3.0) - 0.4);\n\n    // ---------- 6. Les cinq tons et les auréoles de séchage ----------\n    // Quantifier à fond donnerait une sérigraphie : on mélange le lavis continu et sa\n    // version en paliers, juste assez pour que les bords de ton existent.\n    float raw = clamp(density, 0.0, 1.0);\n    float rim;\n    float tone = mix(raw, inkTones(raw, tones, 0.17, rim), 0.42);\n    tone += 0.20 * rim * smoothstep(0.05, 0.30, raw);    // pas d'auréole sur le papier nu\n\n    // ---------- 7. Le blanc volant ----------\n    float dryness = opt2 == 1.0 ? 0.90 : 0.38;\n    float white   = inkFlyingWhite(across, along, dryness, brushFreq * 2.2) * crisp;\n    tone *= 1.0 - white * smoothstep(0.02, 0.45, tone) * (opt2 == 1.0 ? 0.85 : 0.45);\n\n    // ---------- 8. Le papier xuan ----------\n    float grain = inkPaperGrain(p, grainFreq);\n    vec3  paper = mix(vec3(0.960, 0.936, 0.870), meshBg, 0.26);\n    paper *= 0.96 + 0.08 * grain;\n    paper  = mix(paper, paper * vec3(1.03, 0.99, 0.93), inkFbm(p * 0.6, 3.0));  // plages jaunies\n    tone  *= 0.93 + 0.14 * grain;                                               // la fibre boit inégalement\n\n    // ---------- 9. Le pigment ----------\n    // stick garde sa composante maximale à 1 : la couleur choisie teinte le bâton d'encre\n    // sans l'éclaircir. L'absorption, elle, fait le reste.\n    vec3 stick   = meshFg / max(max(meshFg.r, max(meshFg.g, meshFg.b)), 1e-3);\n    vec3 pigment = inkPigment(tone) * mix(vec3(1.0), stick, 0.28);\n\n    col = inkAbsorb(paper, pigment, clamp(tone, 0.0, 1.3));\n\n"
+	},
+	{
+		"name": "Voronoi cells",
+		"entry": "\n    //Voronoi cells\n    // Voronoï dont la grille de cellules vit dans l'ESPACE, pas dans (u, v) : le\n    // voisinage 3x3x3 garantit le germe le plus proche, donc aucune dégénérescence là\n    // où la paramétrisation se pince (pôles) ni couture au raccord du domaine.\n    // opt1 : p normalisé, cellules angulaires (off) / p brut (on)\n    // opt2 : ancré sur l'équation via eqPos — le motif ne glisse plus sous déformation\n    // opt3 : colorer les frontières par la paire de cellules qu'elles séparent\n    // P : densité des cellules | Q : vitesse d'animation (0 = figé)\n    // S : désordre des germes   | T : épaisseur des murs\n    float scl = max(abs(P), 1.) / 16.;\n    float jit = clamp(abs(S) / 24., 0., 1.);\n    float spd = Q / 128.;\n\n    vec3 p = npos();\n    vec4 vor = opt2 == 1. ? eqVorSurf(u, v, scl, jit, spd) : voronoiF12(p * scl, jit, spd);\n\n    // F2 - F1 s'annule sur les murs. fwidth() donne un trait d'épaisseur constante à\n    // l'écran, quelle que soit l'échelle du maillage.\n    float gap  = vor.y - vor.x;\n    float wall = smoothstep(0., max(fwidth(gap) * (2.5 + 2. * T), 1e-5), gap);\n\n    vec3 cell = palette(vor.z * 3. + t * .05);\n    vec3 seam = palette(fract(vor.z + vor.w) * 3.);\n\n    col = opt3 == 1. ? mix(seam, cell, wall)\n                     : mix(meshFg, mix(meshBg, cell, .85), wall);\n"
+	},
+	{
+		"name": "voronoiF12",
+		"entry": "\n    //voronoiF12\n    vec3 p = npos();\n\n    vec3 pm = vec3(\n        p.x + 4.*cos(t/128.),\n        p.y + 5.*sin(t/256.),\n        p.z - 3.*cos(t/128.)*sin(t/256.)\n    );\n\n    vec4 vor = voronoiF12((pm*6.66667), 1.);\n\n    vec3 cell = cpalette(vor.x / vor.y - t * .0, col*vor.y);\n\n    col = cell;\n"
+	},
+	{
+		"name": "voronoiF12 II",
+		"entry": "\n    //voronoiF12 II\n    vec3 p = npos();\n\n    vec4 vor = voronoiF12((p*36.), 1., 1.);\n\n    col = vec3(vor.x*.125);\n\n    col = liqc(palette(length(col))*o(abs(p)*8.+t/3.), 0.);\n\n    col = hueRotateYIQ(col, radians(PI*100.));\n\n\n"
+	},
+	{
+		"name": "voronoiF12 Mozaïc",
+		"entry": "\n    //voronoiF12 Mozaïc\n    vec3 p = npos() * (opt1 == 0. ? 1. : .5);\n    vec3 pa = abs(p);\n\n    vec3 pw  = wrotSin(p, 0., 1./6., t/8.);\n    vec3 pwa = wrotTri(pa, 0., 1., PI);\n\n    vec4 vor = voronoiF12((p*32.), 1., 1.);\n\n    col = vec3(1. + (vor.x/(1./12.+vor.y))/24.);\n\n    float val = m(pwa*8. + t/5.);\n\n    col *= liq(cpalette(length(col), col)*val, 5.5, 2., 1e3);\n\n    \n"
+	}
+]

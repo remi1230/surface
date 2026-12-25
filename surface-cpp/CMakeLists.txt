@@ -37,6 +37,13 @@ FetchContent_Declare(json
 )
 FetchContent_MakeAvailable(json)
 
+# ImGuiColorTextEdit (fork goossens) : éditeur de code avec coloration GLSL et marqueurs d'erreur
+FetchContent_Declare(textedit
+	GIT_REPOSITORY https://github.com/goossens/ImGuiColorTextEdit.git
+	GIT_TAG        22dd074d789c425fa9538b639a91e3577e1cdc01
+)
+FetchContent_MakeAvailable(textedit)   # pas de CMakeLists à la racine : simple téléchargement
+
 add_library(imgui STATIC
 	${imgui_SOURCE_DIR}/imgui.cpp
 	${imgui_SOURCE_DIR}/imgui_draw.cpp
@@ -54,6 +61,10 @@ target_include_directories(imgui PUBLIC
 )
 target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
 
+add_library(textedit STATIC ${textedit_SOURCE_DIR}/TextEditor.cpp)
+target_include_directories(textedit PUBLIC ${textedit_SOURCE_DIR})
+target_link_libraries(textedit PUBLIC imgui)
+
 # ------------------------------------------------------------------
 # Cœur sans OpenGL (transpileur, formes, génération GLSL), partagé avec les tests
 # ------------------------------------------------------------------
@@ -61,6 +72,8 @@ add_library(surface_core STATIC
 	src/core/Transpiler.cpp
 	src/core/Forms.cpp
 	src/core/PositionGLSL.cpp
+	src/core/FragmentGLSL.cpp
+	src/core/ShaderLibrary.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json PkgConfig::PCRE2)
@@ -76,8 +89,9 @@ add_executable(surface
 	src/render/OrbitCamera.cpp
 	src/render/SurfaceMesh.cpp
 	src/ui/SurfacePanel.cpp
+	src/ui/ShaderEditor.cpp
 )
-target_link_libraries(surface PRIVATE surface_core imgui glfw PkgConfig::EPOXY OpenGL::GL)
+target_link_libraries(surface PRIVATE surface_core imgui textedit glfw PkgConfig::EPOXY OpenGL::GL)
 target_compile_definitions(surface PRIVATE
 	SURFACE_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
 	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
@@ -105,3 +119,8 @@ target_compile_definitions(test_forms_compile PRIVATE
 	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
 add_test(NAME forms_compile COMMAND test_forms_compile)
+
+add_executable(test_shader_library tests/test_shader_library.cpp)
+target_link_libraries(test_shader_library PRIVATE surface_core)
+target_compile_definitions(test_shader_library PRIVATE SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_test(NAME shader_library COMMAND test_shader_library)

@@ -5,8 +5,10 @@
 
 #include "core/Forms.h"
 #include "core/Params.h"
+#include "core/ShaderLibrary.h"
 #include "render/OrbitCamera.h"
 #include "render/SurfaceMesh.h"
+#include "ui/ShaderEditor.h"
 
 struct GLFWwindow;
 
@@ -23,6 +25,8 @@ private:
 	void handleCameraInput(float dt);
 	void onScroll(double yoffset);
 	void selectForm(int index);
+	void selectShader(int index);
+	void handleEditorActions(const ShaderEditorActions& actions);
 
 	GLFWwindow* window_ = nullptr;
 	bool imguiReady_ = false;
@@ -30,6 +34,10 @@ private:
 	SurfaceParams params_;
 	std::vector<Form> forms_;
 	int currentForm_ = -1;
+	ShadingParams shading_;
+	ShaderLibrary shaders_;
+	ShaderEditor editor_;
+	bool showEditor_ = false;
 	ViewState view_;
 	OrbitCamera camera_;
 	// Pointeur : les ressources GL doivent être libérées avant la destruction du contexte.

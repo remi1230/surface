@@ -44,6 +44,27 @@ struct SurfaceParams {
 	glm::vec2 uvParamsCoeff{1.0f};
 };
 
+/**
+ * Couleur et éclairage : glo.shaders, glo.shaderOpt, glo.emissiveColor / lineColor
+ * (js/glo.js), avec les mêmes valeurs par défaut.
+ */
+struct ShadingParams {
+	int shaderIndex = 0;   ///< glo.numShaderSelect
+	bool invcol = false;
+	bool islight = true;
+	float P = 64.0f, Q = 64.0f, S = 12.0f, T = 0.0f, U = 2.0f;   ///< glo.shaders.uservars
+	bool opt1 = false, opt2 = false, opt3 = false;
+	glm::vec3 meshBg{0.3379f, 0.4685f, 0.5605f};                 ///< defaultTheme.pickerColorMeshBg
+	glm::vec3 meshFg = glm::vec3(1.0f) - glm::vec3(0.3379f, 0.4685f, 0.5605f);   ///< pickerColorLine = inv()
+	glm::vec3 lampPosition{5.0f, 5.0f, 5.0f};
+	float lampIntensity = 60.0f;
+	float lampRadius = 100.0f;
+	float lampSpecularPower = 1.75f;
+	float lampSpecularIntensity = 4.0f;
+	float colorContrast = 1.0f;
+	float colorRotation = 0.0f;   ///< degrés
+};
+
 /** État d'affichage non sérialisé (temps, fil de fer, couleurs). */
 struct ViewState {
 	float t = 0.0f;
@@ -52,5 +73,5 @@ struct ViewState {
 	bool wireframe = false;
 	float eps = 0.001f;   ///< Pas des différences finies pour les normales
 	glm::vec3 firstPoint{1.0f, 0.0f, 0.0f};   ///< glo.firstPoint (sphérique/cylindrique)
-	glm::vec3 background = {0.08f, 0.09f, 0.11f};
+	glm::vec3 background = {0.1269f, 0.1269f, 0.1669f};   ///< defaultTheme.pickerColorBackground
 };

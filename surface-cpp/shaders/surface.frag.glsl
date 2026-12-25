@@ -1,7 +1,33 @@
 #version 460 core
+precision highp float;
 
-// Shader couleur provisoire : les shaders de couleur de la version web
-// (js/shaders-frags.js) seront branchés à l'étape 3.
+// ============================================================
+// SURFACE — shader couleur, assemblé comme _composeFragmentShader (js/GPUShaderMesh.js)
+// Marqueurs remplacés à l'assemblage : ACCESSORS, USER_FUNCTIONS, EQ_INIT, BODY.
+// ============================================================
+
+#define PI       3.14159265358979
+#define TWO_PI   6.28318530717958
+#define HALF_PI  1.57079632679490
+#define E        2.71828182845904
+#define Z        1.61803398874989
+#define W        1.41421356237309
+
+#define c(x) (cos (x))
+#define s(x) (sin (x))
+#define pit(x, c, p) (cpow (x,x*c+p))
+#define ins(func, x, y) (func (x) * (1.+func(x*y)))
+#define rec(func1, func2, x, y) (func1 (x * func2(x*y)))
+#define pp(f1, f2, p, t1, t2) (f1(cpow(p, 1.+abs(o(p)))) * f2(cpow(p*(1.+ t1*c(t*t2)), 1.+abs(o(p)))))
+#define pm(val) (1. + abs(val))
+#define pmRel(x) (1. + sqrt(x*x + 0.02))
+#define minf(f1, f2, p, nb) (min(f1(p*nb), f2(p*nb)))
+#define maxf(f1, f2, p, nb) (max(f1(p*nb), f2(p*nb)))
+#define minft(f1, p, t) (min(f1(p), f1(p+t)))
+#define maxft(f1, p, t) (max(f1(p), f1(p+t)))
+#define ptmt(p, f, c1, c2) (f(p*c1 + t*c2)*f(p*c1 - t*c2))
+#define fi(p, f, v, t) (vec3(f(p*v.x + t), f(p*v.y + t), f(p*v.z + t)))
+#define sf(x, y) ( x + y * step(x*y, 0.0) )
 
 in vec3 vPosition;
 in vec3 vWorldPosition;
@@ -9,21 +35,55 @@ in vec3 vNormal;
 in vec2 vUV;
 in vec2 vUVParams;
 
-uniform vec3 cameraPosition;
-uniform float t;
+// Coordonnées sphériques du fragment courant : x=rayon, y=latitude, z=azimut (y-up).
+vec3 vSpherePos;
 
 out vec4 fragColor;
 
+uniform vec3 cameraPosition;
+uniform vec3 meshBg;
+uniform vec3 meshFg;
+uniform vec3 lampPosition;
+uniform float colorContrast;
+uniform vec3 backgroundColor;
+uniform float colorRotation;
+uniform float lampIntensity;
+uniform float lampRadius;
+uniform float lampSpecularIntensity;
+uniform float lampSpecularPower;
+uniform float invcol;
+uniform float gridU;
+uniform float gridV;
+uniform float lineWidth;
+uniform vec2 uvCoeff;
+uniform vec2 uvParamsCoeff;
+// Bornes du domaine paramétrique (min/max de u et v), disponibles dans le code couleur.
+uniform float uMinU, uMaxU, uMinV, uMaxV;
+uniform float t;
+uniform float islight;
+uniform float opt1;
+uniform float opt2;
+uniform float opt3;
+uniform float P;
+uniform float Q;
+uniform float S;
+uniform float T;
+uniform float U;
+
+#define time t
+
+#include "fragment_utils.glsl"
+//@ACCESSORS@
+// Fonctions écrites par l'utilisateur dans l'éditeur (zone libre avant main()).
+//@USER_FUNCTIONS@
+
 void main() {
-	vec3 n = normalize(vNormal);
-	vec3 viewDir = normalize(cameraPosition - vWorldPosition);
-	vec3 base = 0.5 + 0.5 * n;          // couleur par normale (avant retournement)
-	if (dot(n, viewDir) < 0.0) n = -n;  // surfaces éclairées des deux côtés
+	vSpherePos = vec3(length(vPosition), atan(vPosition.y, length(vPosition.xz)), atan(vPosition.z, vPosition.x));
+	// Coordonnées paramétriques du fragment courant, exposées au code couleur.
+	float u = vUVParams.x;
+	float v = vUVParams.y;
+	vec3 col = meshBg;
+//@EQ_INIT@
+//@BODY@
 
-	// Lampe frontale (attachée à la caméra) + petite lumière ambiante
-	float diffuse = max(dot(n, viewDir), 0.0);
-	float specular = pow(diffuse, 48.0) * 0.35;
-
-	vec3 color = base * (0.25 + 0.75 * diffuse) + specular;
-	fragColor = vec4(color, 1.0);
-}
+#include "fragment_footer.glsl"

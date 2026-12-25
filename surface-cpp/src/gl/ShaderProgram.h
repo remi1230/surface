@@ -20,12 +20,18 @@ public:
 	/// Compile et lie ; en cas d'échec, `lastError()` contient le journal du pilote.
 	bool build(const std::string& vertexSrc, const std::string& fragmentSrc);
 
+	enum class Stage { None, Vertex, Fragment, Link };
+
 	bool valid() const { return program_ != 0; }
 	const std::string& lastError() const { return lastError_; }
+	/// Étage en cause lors du dernier échec, et son journal brut (sans préfixe).
+	Stage failedStage() const { return failedStage_; }
+	const std::string& failedLog() const { return failedLog_; }
 	void use() const { glUseProgram(program_); }
 
 	void set(const char* name, float value);
 	void set(const char* name, int value);
+	void set(const char* name, const glm::vec2& value);
 	void set(const char* name, const glm::vec3& value);
 	void set(const char* name, const glm::mat4& value);
 
@@ -34,6 +40,8 @@ private:
 
 	GLuint program_ = 0;
 	std::string lastError_;
+	Stage failedStage_ = Stage::None;
+	std::string failedLog_;
 	std::unordered_map<std::string, GLint> locations_;
 };
 

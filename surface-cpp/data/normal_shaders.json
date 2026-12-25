@@ -1,0 +1,10 @@
+[
+	{
+		"name": "Default - deformation along the normal",
+		"entry": "\n\t// Default - deformation along the normal\n\t// Variables: x, y, z, xN, yN, zN, u, v, R, O, i, j, n, k, d, p, t, g\n\t// Functions: m(), o(p), b(p,q), a(p,q), sin, cos, length...\n\tresult = 0.0;\n"
+	},
+	{
+		"name": "Loop",
+		"entry": "\n\t// Loop\n\t// Variables: x, y, z, xN, yN, zN, u, v, R, O, i, j, n, k, d, p, t, g\n\t// Functions: m(), o(p), b(p,q), a(p,q), sin, cos, length...\n\n\tfor(float i = 0.; i < 4.; i+=1.){\n\t\tpos*=1.+result;\n\t\tresult += m(pos);\n\t}\n\n"
+	}
+]

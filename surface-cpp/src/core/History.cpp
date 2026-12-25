@@ -30,6 +30,7 @@ std::string History::diffLabel(const json* prev, const json& next) {
 
 	const json pc = p.value("surfaceCpp", json::object()), nc = n.value("surfaceCpp", json::object());
 	if (differs(pc, nc, "deformShaderIndex") || differs(pc, nc, "deformCode")) return "Shader de déformation";
+	if (differs(pc, nc, "geometryCode")) return nc.contains("geometryCode") ? "Édition du maillage" : "Maillage : équations";
 
 	static const std::pair<const char*, const char*> equations[] = {
 		{"textInputX", "X"}, {"textInputY", "Y"}, {"textInputZ", "Z"}, {"textInputAlpha", "Alpha"},

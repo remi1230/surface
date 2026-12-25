@@ -22,6 +22,8 @@ struct PanelActions {
 	bool resetEquations = false;
 	bool toggleWriting = false;     ///< Écriture longue / courte
 	bool randomSurface = false;
+	bool openGeometryEditor = false;
+	bool useEquations = false;      ///< Quitter le maillage GLSL pour revenir aux équations
 };
 
 /** Données affichées par le panneau, en lecture seule. */
@@ -34,7 +36,8 @@ struct PanelInfo {
 	bool deformCodeActive;   ///< Le code de l'éditeur de déformation est appliqué
 	bool recording;          ///< Prise vidéo en cours
 	bool stopPending;
-	bool uvToXy;             ///< État de la bascule u/v -> X/Y        ///< Arrêt demandé, en attente de la fin du tour (boucle)
+	bool uvToXy;             ///< État de la bascule u/v -> X/Y
+	bool geometryActive;     ///< Le maillage GLSL de l'éditeur remplace les équations        ///< Arrêt demandé, en attente de la fin du tour (boucle)
 	int recordedFrames;
 	float fps;
 };

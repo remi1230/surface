@@ -45,6 +45,13 @@ public:
 	/// Erreurs du code de déformation, numérotées comme les lignes de son éditeur.
 	const std::vector<ShaderError>& deformationErrors() const { return deformErrors_; }
 
+	/// Remplace les équations par le code GLSL de l'éditeur de maillage (qui écrit outPos),
+	/// commençant à la ligne `line` de l'éditeur ; std::nullopt revient aux équations.
+	bool setPositionOverride(const SurfaceParams& params, std::optional<std::string> code, int line);
+	const std::optional<std::string>& positionOverride() const { return positionOverride_; }
+	/// Erreurs du code de maillage, numérotées comme les lignes de son éditeur.
+	const std::vector<ShaderError>& positionErrors() const { return positionErrors_; }
+
 	/// Texte d'éditeur correspondant à une entrée stockée.
 	std::string editorSourceFor(const std::string& entry);
 
@@ -88,6 +95,9 @@ private:
 	std::optional<std::string> deformCode_;
 	int deformLine_ = 1;
 	std::vector<ShaderError> deformErrors_;
+	std::optional<std::string> positionOverride_;
+	int positionLine_ = 1;
+	std::vector<ShaderError> positionErrors_;
 	std::string positionCode_;
 	std::string vertexSource_;   ///< Dernier vertex shader compilé (réutilisé pour l'export)
 	std::vector<uint32_t> indices_;   ///< Copie CPU des indices (pour l'export)

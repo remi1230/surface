@@ -73,6 +73,14 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		actions.rebuildShader |= ImGui::InputText("Macro X", &params.textInputEvalX);
 		actions.rebuildShader |= ImGui::InputText("Macro Y", &params.textInputEvalY);
 
+		if (ImGui::Button("Éditeur de maillage...")) actions.openGeometryEditor = true;
+		if (info.geometryActive) {
+			ImGui::SameLine();
+			ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.6f, 1.0f), "maillage GLSL actif");
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Revenir aux équations")) actions.useEquations = true;
+		}
+
 		if (!info.shaderError.empty()) {
 			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 110, 255));
 			ImGui::TextWrapped("%s", info.shaderError.c_str());

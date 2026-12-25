@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <regex>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -17,6 +18,7 @@
 
 #include "app/FileDialog.h"
 #include "core/EquationTools.h"
+#include "core/PositionGLSL.h"
 #include "ui/SurfacePanel.h"
 
 namespace {
@@ -135,6 +137,14 @@ bool App::init() {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
 
+	// Maillages GLSL de l'éditeur de maillage.
+	try {
+		geometryShaders_.load(std::string(SURFACE_DATA_DIR) + "/geometry_shaders.json", ShaderLibrary::defaultUserPath("geometry_shaders.json"));
+		geometryEditor_.setReference(readTextFile(std::string(SURFACE_SHADER_DIR) + "/utils.glsl"));
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "%s\n", e.what());
+	}
+
 	// SURFACE_SHADER=<nom> choisit le shader couleur de départ (sinon le premier, comme le web).
 	if (const char* requestedShader = std::getenv("SURFACE_SHADER")) {
 		for (size_t i = 0; i < shaders_.size(); ++i) if (shaders_.name(i) == requestedShader) shading_.shaderIndex = int(i);
@@ -152,6 +162,8 @@ bool App::init() {
 	showEditor_ = std::getenv("SURFACE_EDITOR") != nullptr;   // ouvre l'éditeur au démarrage
 	if (std::getenv("SURFACE_GRID")) view_.helpers = {true, true, true, false, false, 5};   // grille, axes, plan XY
 	loadDeformShader(0);
+	geometryEditor_.setCodeFont(codeFont_);
+	geometryEditor_.load(geometryDocument(""));
 
 	// Historique de la session précédente, puis l'état de départ comme nouvelle entrée.
 	history_.load(ShaderLibrary::defaultUserPath("history.json"));
@@ -168,6 +180,120 @@ int App::deformCodeLine() const {
 	const size_t pos = deformHeader_.find(tag);
 	if (pos == std::string::npos) return 1;
 	return 1 + int(std::count(deformHeader_.begin(), deformHeader_.begin() + long(pos + tag.size()), '\n'));
+}
+
+// ---------------------------------------------------------------------------
+// Éditeur de maillage (modals.js : geometryShaderHeader, composeGeometryDoc ; events.js)
+// ---------------------------------------------------------------------------
+namespace {
+const std::string kGeometryStart = "//<<< début de la zone éditable (ne pas supprimer cette ligne)";
+const std::string kGeometryEnd = "//>>> fin de la zone éditable (ne pas supprimer cette ligne)";
+
+std::string formatNumber(float x) {
+	char buf[32];
+	std::snprintf(buf, sizeof buf, "%.6g", double(x));
+	return buf;
+}
+} // namespace
+
+std::string App::geometryDocument(const std::string& bodyIn) const {
+	// Corps vide : le GLSL des équations courantes sert de point de départ.
+	std::string body = bodyIn.empty() ? buildPositionGLSL(params_) : bodyIn;
+	const size_t first = body.find_first_not_of('\n');
+	body = first == std::string::npos ? std::string() : body.substr(first);
+	const size_t last = body.find_last_not_of(" \t\r\n");
+	body = last == std::string::npos ? std::string() : body.substr(0, last + 1) + "\n";
+
+	return
+		"// ============================================================\n"
+		"//  ÉDITEUR DE MAILLAGE — position GLSL (système : " + std::string(coordsTypeName(params_.coordsType)) + ")\n"
+		"// ------------------------------------------------------------\n"
+		"//  Résolution & domaine (modifiables, relus à la compilation) :\n"
+		"//  @stepsU " + std::to_string(params_.stepsU) + "\n"
+		"//  @stepsV " + std::to_string(params_.stepsV) + "\n"
+		"//  @uRange " + formatNumber(params_.u) + "\n"
+		"//  @vRange " + formatNumber(params_.v) + "\n"
+		"// ------------------------------------------------------------\n"
+		"//  Domaine paramétrique : u ∈ [-uRange, uRange], v ∈ [-vRange, vRange].\n"
+		"//  Variables disponibles : u, v (paramètres), i, j (indices grille),\n"
+		"//  d, k, p, w, n (auxiliaires), t (temps), A..U (coeffs/macros),\n"
+		"//  uStepsU, uStepsV, uFirstPoint (vec3).\n"
+		"//  Fonctions : rotateAxis(axis, angle), sin, cos, pow, length, ...\n"
+		"//  ➜ Écrivez la position finale du sommet dans 'outPos'.\n"
+		"// ============================================================\n"
+		"vec3 computeMeshPosition(float u, float v) {\n"
+		"\tvec3 outPos = vec3(0.0);\n"
+		"\t" + kGeometryStart + "\n" + body +
+		"\t" + kGeometryEnd + "\n\treturn outPos;\n}";
+}
+
+bool App::applyGeometryDocument(const std::string& document, bool readDirectives) {
+	const size_t start = document.find(kGeometryStart);
+	const size_t end = document.find(kGeometryEnd);
+	if (start == std::string::npos || end == std::string::npos || end < start) {
+		geometryEditor_.setErrors({{0, "Repères de la zone éditable manquants."}});
+		return false;
+	}
+	const size_t from = start + kGeometryStart.size();
+	const std::string code = document.substr(from, end - from);
+	const int line = 1 + int(std::count(document.begin(), document.begin() + long(from), '\n'));
+
+	// Directives @stepsU, @stepsV, @uRange, @vRange de l'en-tête.
+	if (readDirectives) {
+		auto directive = [&](const char* name, float fallback) {
+			std::smatch m;
+			const std::regex re(std::string("@") + name + R"(\s+(-?[0-9]+(?:\.[0-9]+)?))");
+			return std::regex_search(document, m, re) ? std::stof(m[1].str()) : fallback;
+		};
+		params_.stepsU = std::max(1, int(std::lround(directive("stepsU", float(params_.stepsU)))));
+		params_.stepsV = std::max(1, int(std::lround(directive("stepsV", float(params_.stepsV)))));
+		params_.u = directive("uRange", params_.u);
+		params_.v = directive("vRange", params_.v);
+	}
+
+	const bool ok = surface_->setPositionOverride(params_, code, line);
+	std::vector<ShaderError> errors = surface_->positionErrors();
+	if (!ok && errors.empty()) errors.push_back({0, surface_->error()});
+	geometryEditor_.setErrors(errors);
+	return ok;
+}
+
+void App::applyGeometryEditor() {
+	const std::string document = geometryEditor_.text();
+	if (!applyGeometryDocument(document, true)) return;
+	// Le code appliqué devient celui du maillage choisi (comme le slot CRUD actif).
+	const std::string& code = *surface_->positionOverride();
+	if (size_t(geometryShaderIndex_) < geometryShaders_.size() && code != geometryShaders_.entry(size_t(geometryShaderIndex_)))
+		geometryShaders_.setEntry(size_t(geometryShaderIndex_), code);
+}
+
+void App::loadGeometryShader(int index, bool apply) {
+	if (index < 0 || size_t(index) >= geometryShaders_.size()) return;
+	geometryShaderIndex_ = index;
+	const std::string document = geometryDocument(geometryShaders_.entry(size_t(index)));
+	geometryEditor_.load(document);
+	if (apply) applyGeometryDocument(document, false);   // choisir un maillage l'applique (shaders-crud.js)
+}
+
+void App::useEquations() {
+	surface_->setPositionOverride(params_, std::nullopt, 1);
+	geometryEditor_.load(geometryDocument(""));
+}
+
+void App::handleGeometryEditorActions(const ShaderEditorActions& actions) {
+	const size_t current = size_t(geometryShaderIndex_);
+	try {
+		if (actions.select >= 0) loadGeometryShader(actions.select, true);
+		else if (actions.compile) applyGeometryEditor();
+		else if (actions.revert) { geometryShaders_.revert(current); loadGeometryShader(int(current), true); }
+		else if (actions.duplicate) loadGeometryShader(int(geometryShaders_.duplicate(current)), false);
+		else if (actions.remove) {
+			geometryShaders_.remove(current);
+			loadGeometryShader(int(std::min(current, geometryShaders_.size() - 1)), false);
+		}
+	} catch (const std::exception& e) {
+		std::fprintf(stderr, "Enregistrement des maillages : %s\n", e.what());
+	}
 }
 
 void App::renderScene(const glm::mat4& projection) {
@@ -204,7 +330,7 @@ void App::drawHelperLabels(int fbw, int fbh) {
 
 void App::handleKeyShortcuts() {
 	const ImGuiIO& io = ImGui::GetIO();
-	if (io.WantTextInput || editor_.focused() || deformEditor_.focused() || io.KeyCtrl) return;
+	if (io.WantTextInput || editor_.focused() || deformEditor_.focused() || geometryEditor_.focused() || io.KeyCtrl) return;
 
 	// Alt + / - : vitesse de rotation automatique (×1,2 ou ÷1,2).
 	if (io.KeyAlt) {
@@ -339,7 +465,11 @@ void App::selectForm(int index) {
 	currentForm_ = index;
 	applyForm(forms_[index], params_);
 	camera_.viewOnAxis(forms_[index].orient);
-	if (surface_) surface_->rebuild(params_);
+	// Choisir une forme quitte le maillage GLSL de l'éditeur (glo.geometryShaderCode = null).
+	if (surface_) {
+		if (surface_->positionOverride()) useEquations();
+		else surface_->rebuild(params_);
+	}
 }
 
 void App::onScroll(double yoffset) {
@@ -392,6 +522,7 @@ void App::run() {
 
 		PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
 			surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
+			surface_->positionOverride().has_value(),
 			recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
 		PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
 		if (actions.toggleUvToXy) {
@@ -413,6 +544,12 @@ void App::run() {
 		if (actions.selectedShader >= 0) selectShader(actions.selectedShader);
 		if (actions.openShaderEditor) showEditor_ = true;
 		if (actions.openDeformEditor) showDeformEditor_ = true;
+		if (actions.openGeometryEditor) {
+			// Sans maillage GLSL actif, l'éditeur repart du GLSL des équations courantes.
+			if (!showGeometryEditor_ && !surface_->positionOverride()) geometryEditor_.load(geometryDocument(""));
+			showGeometryEditor_ = true;
+		}
+		if (actions.useEquations) useEquations();
 		// Taper une équation de déformation remplace le code de l'éditeur (comme le web).
 		if (actions.clearDeformCode && surface_->hasDeformationCode()) {
 			surface_->setDeformationCode(params_, std::nullopt, 1);
@@ -420,6 +557,7 @@ void App::run() {
 		}
 		if (showEditor_) handleEditorActions(editor_.draw(shaders_, shading_.shaderIndex, &showEditor_));
 		if (showDeformEditor_) handleDeformEditorActions(deformEditor_.draw(deformShaders_, deformShaderIndex_, &showDeformEditor_));
+		if (showGeometryEditor_) handleGeometryEditorActions(geometryEditor_.draw(geometryShaders_, geometryShaderIndex_, &showGeometryEditor_));
 		if (actions.selectedForm >= 0) selectForm(actions.selectedForm);
 		else if (actions.rebuildShader) surface_->rebuild(params_);
 		if (actions.resetCamera) {

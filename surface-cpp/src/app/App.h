@@ -42,6 +42,14 @@ private:
 	void handleDeformEditorActions(const ShaderEditorActions& actions);
 	/// Ligne de l'éditeur de déformation où commence le code (après « float result = 0.0; »).
 	int deformCodeLine() const;
+	// Éditeur de maillage (geometryShaders)
+	std::string geometryDocument(const std::string& body) const;
+	/// Applique le code d'un document de l'éditeur de maillage (et ses directives @...).
+	bool applyGeometryDocument(const std::string& document, bool readDirectives);
+	void loadGeometryShader(int index, bool apply);
+	void applyGeometryEditor();
+	void handleGeometryEditorActions(const ShaderEditorActions& actions);
+	void useEquations();
 	void renderScene(const glm::mat4& projection);
 	/// Raccourcis clavier de la version web (events.js), hors thèmes de couleurs.
 	void handleKeyShortcuts();
@@ -96,6 +104,12 @@ private:
 	int deformShaderIndex_ = 0;
 	std::string deformHeader_;   ///< normalShaderHeader, affiché autour du code
 	std::string deformFooter_;
+
+	// Maillages GLSL (geometryShaders) et leur éditeur.
+	ShaderLibrary geometryShaders_;
+	ShaderEditor geometryEditor_{"Éditeur de maillage", 120.0f};
+	bool showGeometryEditor_ = false;
+	int geometryShaderIndex_ = 0;
 
 	ViewState view_;
 	OrbitCamera camera_;

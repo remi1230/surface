@@ -58,6 +58,7 @@ SceneMeta App::currentMeta(bool withCamera) const {
 	meta.shaderCode = surface_ ? surface_->currentEntry() : std::string();
 	meta.deformShaderIndex = deformShaderIndex_;
 	meta.deformCode = surface_ ? surface_->deformationCode() : std::nullopt;
+	meta.geometryCode = surface_ ? surface_->positionOverride() : std::nullopt;
 	meta.camera.reset();
 	if (withCamera) meta.camera = CameraState{camera_.alpha, camera_.beta, camera_.radius, camera_.target, camera_.upVector};
 	return meta;
@@ -123,6 +124,16 @@ void App::restoreScene(const json& scene, RestoreMode mode) {
 	} else {
 		surface_->setDeformationCode(params_, std::nullopt, 1);
 		loadDeformShader(deformShaderIndex_);
+	}
+
+	// Maillage GLSL de l'éditeur, s'il remplaçait les équations.
+	if (meta.geometryCode) {
+		const std::string document = geometryDocument(*meta.geometryCode);
+		applyGeometryDocument(document, false);
+		geometryEditor_.load(document);
+	} else {
+		surface_->setPositionOverride(params_, std::nullopt, 1);
+		geometryEditor_.load(geometryDocument(""));
 	}
 
 	// L'état restauré devient la référence : pas de nouvelle entrée d'historique.
@@ -231,7 +242,7 @@ void App::redo() {
 void App::handleShortcuts() {
 	const ImGuiIO& io = ImGui::GetIO();
 	// Pas de raccourci global pendant la saisie d'un texte ou dans un éditeur de shader.
-	if (io.WantTextInput || editor_.focused() || deformEditor_.focused()) return;
+	if (io.WantTextInput || editor_.focused() || deformEditor_.focused() || geometryEditor_.focused()) return;
 	if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) undo();
 	if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Y) || ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z)) redo();
 	if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_O)) {

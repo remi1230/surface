@@ -101,10 +101,25 @@ bool SurfaceMesh::setDeformationCode(const SurfaceParams& params, std::optional<
 	return true;
 }
 
+bool SurfaceMesh::setPositionOverride(const SurfaceParams& params, std::optional<std::string> code, int line) {
+	std::optional<std::string> previous = positionOverride_;
+	const int previousLine = positionLine_;
+	positionOverride_ = std::move(code);
+	positionLine_ = line;
+	if (!rebuild(params)) {
+		if (!positionErrors_.empty()) { positionOverride_ = std::move(previous); positionLine_ = previousLine; }
+		return false;
+	}
+	return true;
+}
+
 bool SurfaceMesh::rebuild(const SurfaceParams& params) {
-	positionCode_ = buildPositionGLSL(params);
+	// Code de l'éditeur de maillage (_positionEditorCode) ou équations du système de coordonnées.
+	positionCode_ = positionOverride_ ? *positionOverride_ : buildPositionGLSL(params);
 	std::string vertexSrc = vertexTemplate_;
-	replaceFirst(vertexSrc, "//@POSITION_CODE@", positionCode_);
+	replaceFirst(vertexSrc, "//@POSITION_CODE@", positionOverride_
+		? "#line " + std::to_string(positionLine_) + " 2\n" + *positionOverride_ + "\n#line 100000 0\n"
+		: positionCode_);
 	replaceFirst(vertexSrc, "//@NORMAL_ROTATION@", buildNormalRotationGLSL(params));
 	replaceFirst(vertexSrc, "//@DEFORMATION_CODE@",
 		buildDeformationGLSL(params, deformCode_ ? &*deformCode_ : nullptr, deformLine_));
@@ -118,15 +133,18 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	error_.clear();
 	fragmentErrors_.clear();
 	deformErrors_.clear();
+	positionErrors_.clear();
 	if (ok) { vertexSource_ = vertexSrc; return true; }
 
 	if (program_.failedStage() == ShaderProgram::Stage::Fragment) {
 		fragmentErrors_ = parseShaderLog(program_.failedLog());
-	} else if (program_.failedStage() == ShaderProgram::Stage::Vertex && deformCode_) {
-		// Les erreurs de la chaîne source 1 viennent de l'éditeur de déformation.
-		for (const ShaderError& e : parseShaderLog(program_.failedLog()))
+	} else if (program_.failedStage() == ShaderProgram::Stage::Vertex && (deformCode_ || positionOverride_)) {
+		// Chaîne source 1 : éditeur de déformation ; 2 : éditeur de maillage (directives #line).
+		for (const ShaderError& e : parseShaderLog(program_.failedLog())) {
 			if (e.source == 1) deformErrors_.push_back(e);
-		if (deformErrors_.empty()) error_ = program_.lastError();
+			else if (e.source == 2) positionErrors_.push_back(e);
+		}
+		if (deformErrors_.empty() && positionErrors_.empty()) error_ = program_.lastError();
 	} else {
 		error_ = program_.lastError();
 	}

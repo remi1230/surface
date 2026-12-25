@@ -6,6 +6,7 @@
 //   - tests/transpiler_cases.json   : sorties du transpileur JS original, référence des tests C++
 //   - data/fragment_shaders.json    : les shaders de couleur `fragmentShaders` (js/shaders-frags.js)
 //   - data/normal_shaders.json      : les shaders de déformation `normalShaders`
+//   - data/geometry_shaders.json    : les maillages GLSL `geometryShaders`
 //   - shaders/fragment_utils.glsl   : prototypes de l'équation + getFragmentUtilsGLSL
 //   - shaders/fragment_footer.glsl  : fragmentShaderFooter (inversion, teinte, contraste, éclairage)
 //   - data/normal_editor.json       : en-tête et pied de l'éditeur de déformation
@@ -117,7 +118,7 @@ const fragCtx = {
 };
 vm.runInNewContext(read('js/shaders-frags.js') + `
 this.__out = {
-	fragmentShaders, normalShaders, fragmentShaderFooter, normalShaderHeader, normalShaderFooter,
+	fragmentShaders, normalShaders, geometryShaders, fragmentShaderFooter, normalShaderHeader, normalShaderFooter,
 	prototypes: getEquationPrototypesGLSL(), utils: getFragmentUtilsGLSL(),
 	split: splitShaderUserFunctions,
 };`, fragCtx);
@@ -130,6 +131,8 @@ const shaderName = (entry, index) => {
 };
 write('data/fragment_shaders.json', JSON.stringify(
 	frag.fragmentShaders.map((entry, i) => ({ name: shaderName(entry, i), entry })), null, '\t') + '\n');
+write('data/geometry_shaders.json', JSON.stringify(
+	frag.geometryShaders.map((entry, i) => ({ name: shaderName(entry, i), entry })), null, '\t') + '\n');
 write('data/normal_shaders.json', JSON.stringify(
 	frag.normalShaders.map((entry, i) => ({ name: shaderName(entry, i), entry })), null, '\t') + '\n');
 

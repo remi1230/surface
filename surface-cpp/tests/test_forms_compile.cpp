@@ -88,6 +88,24 @@ int main() {
 			++deformFailures;
 			std::printf("ÉCHEC numérotation déformation : attendu 32, obtenu %d\n", errs.empty() ? -1 : errs.front().line);
 		}
+		// Maillages GLSL de l'éditeur de maillage, puis une erreur à numéroter.
+		mesh.setDeformationCode(params, std::nullopt, 1);
+		for (const auto& g : loadShaderEntries(SURFACE_DATA_DIR "/geometry_shaders.json")) {
+			if (!mesh.setPositionOverride(params, g.entry, 20)) {
+				++deformFailures;
+				std::printf("ÉCHEC maillage « %s »\n", g.name.c_str());
+				for (const auto& e : mesh.positionErrors()) std::printf("    ligne %d : %s\n", e.line, e.message.c_str());
+				if (!mesh.error().empty()) std::printf("    %s\n", mesh.error().c_str());
+			}
+		}
+		mesh.setPositionOverride(params, "\n\toutPos = vec3(u, v, 0.0);\n\toutPos.x += inconnu;\n", 20);
+		if (mesh.positionErrors().empty() || mesh.positionErrors().front().line != 22) {
+			++deformFailures;
+			std::printf("ÉCHEC numérotation maillage : attendu 22, obtenu %d\n",
+				mesh.positionErrors().empty() ? -1 : mesh.positionErrors().front().line);
+		}
+		mesh.setPositionOverride(params, std::nullopt, 1);
+
 		// Retour à l'équation, avec rotation de la normale et symétrie.
 		mesh.setDeformationCode(params, std::nullopt, 1);
 		params.textInputSymR = "m()";
@@ -96,7 +114,7 @@ int main() {
 		if (!mesh.rebuild(params)) { ++deformFailures; std::printf("ÉCHEC équation de déformation : %s\n", mesh.error().c_str()); }
 	}
 
-	std::printf("%zu formes, %d échec(s) ; %zu shaders couleur, %d échec(s) ; déformation : %d échec(s)\n",
+	std::printf("%zu formes, %d échec(s) ; %zu shaders couleur, %d échec(s) ; déformation et maillages : %d échec(s)\n",
 		forms.size(), formFailures, shaders.size(), shaderFailures, deformFailures);
 
 	glfwDestroyWindow(window);

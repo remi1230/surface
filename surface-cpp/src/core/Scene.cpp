@@ -100,6 +100,7 @@ json sceneToJson(const SurfaceParams& p, const ShadingParams& s, const SceneMeta
 		}},
 	};
 	if (meta.deformCode) cpp["deformCode"] = *meta.deformCode;
+	if (meta.geometryCode) cpp["geometryCode"] = *meta.geometryCode;
 	if (meta.camera) {
 		const CameraState& c = *meta.camera;
 		cpp["camera"] = {{"alpha", c.alpha}, {"beta", c.beta}, {"radius", c.radius},
@@ -174,6 +175,7 @@ void applySceneJson(const json& j, SurfaceParams& p, ShadingParams& s, SceneMeta
 	readValue(j, "updateRots", meta.updateRots);
 
 	meta.deformCode.reset();
+	meta.geometryCode.reset();
 	meta.camera.reset();
 	if (!j.contains("surfaceCpp") || !j["surfaceCpp"].is_object()) return;
 
@@ -185,6 +187,7 @@ void applySceneJson(const json& j, SurfaceParams& p, ShadingParams& s, SceneMeta
 	if (cpp.contains("uvParamsCoeff")) p.uvParamsCoeff = vec2From(cpp["uvParamsCoeff"], p.uvParamsCoeff);
 	readValue(cpp, "deformShaderIndex", meta.deformShaderIndex);
 	if (cpp.contains("deformCode") && cpp["deformCode"].is_string()) meta.deformCode = cpp["deformCode"].get<std::string>();
+	if (cpp.contains("geometryCode") && cpp["geometryCode"].is_string()) meta.geometryCode = cpp["geometryCode"].get<std::string>();
 
 	if (cpp.contains("shading") && cpp["shading"].is_object()) {
 		const json& sh = cpp["shading"];

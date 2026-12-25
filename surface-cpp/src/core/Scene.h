@@ -23,6 +23,7 @@ struct SceneMeta {
 	std::string shaderCode;                 ///< Code du shader couleur au moment de l'export
 	int deformShaderIndex = 0;
 	std::optional<std::string> deformCode;  ///< Code de l'éditeur de déformation, s'il est actif
+	std::optional<std::string> geometryCode;  ///< Maillage GLSL de l'éditeur, s'il remplace les équations
 	std::optional<CameraState> camera;
 	bool uvToXy = false;
 	bool updateRots = true;

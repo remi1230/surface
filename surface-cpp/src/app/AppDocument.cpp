@@ -15,6 +15,7 @@
 #include "app/FileDialog.h"
 #include "core/MeshExport.h"
 #include "core/ObjImport.h"
+#include "ui/UiUtils.h"
 
 using nlohmann::json;
 
@@ -311,6 +312,11 @@ void App::drawMenuBar() {
 		const std::string redoText = history_.canRedo() ? "Refaire : " + history_.redoLabel() : "Refaire";
 		if (ImGui::MenuItem(undoText.c_str(), "Ctrl+Z", false, history_.canUndo())) undo();
 		if (ImGui::MenuItem(redoText.c_str(), "Ctrl+Y", false, history_.canRedo())) redo();
+		ImGui::EndMenu();
+	}
+	if (ImGui::BeginMenu("Affichage")) {
+		// Filet de sécurité : récupère une fenêtre perdue (autre écran débranché, barre de titre hors d'atteinte...).
+		if (ImGui::MenuItem("Ramener toutes les fenêtres")) gatherWindowsRequested() = true;
 		ImGui::EndMenu();
 	}
 	ImGui::EndMainMenuBar();

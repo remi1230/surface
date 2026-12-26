@@ -21,6 +21,7 @@
 #include "core/EquationTools.h"
 #include "core/PositionGLSL.h"
 #include "ui/SurfacePanel.h"
+#include "ui/UiUtils.h"
 
 namespace {
 
@@ -647,6 +648,7 @@ void App::run() {
 			if (!cinema_.active) drawHelperLabels(fbw, fbh);
 		}
 
+		gatherWindowsRequested() = false;   // les fenêtres se sont ramenées pendant cette image
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 

@@ -72,7 +72,9 @@ directement dans `~/Documents`.
 
 Les panneaux et les éditeurs de code peuvent être tirés hors de la fenêtre principale : ils
 deviennent de vraies fenêtres du système, que l'on peut placer sur un autre écran (et
-rattacher en les ramenant sur la fenêtre principale). Sous Wayland, GLFW ne sait pas placer
+rattacher en les ramenant sur la fenêtre principale). Une fenêtre est toujours gardée
+entièrement sur l'écran où se trouve sa barre de titre ; **Affichage > Ramener toutes les
+fenêtres** les replace toutes dans la fenêtre principale (après avoir débranché un écran...). Sous Wayland, GLFW ne sait pas placer
 les fenêtres et ImGui y désactive cette fonction : l'application passe donc par XWayland
 quand il est disponible. `SURFACE_PLATFORM=wayland ./build/surface` garde Wayland natif,
 sans fenêtres détachables.

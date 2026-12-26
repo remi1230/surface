@@ -74,6 +74,10 @@ bool App::init() {
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 6);
 	glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 	glfwWindowHint(GLFW_SAMPLES, 4);
+	// Identifiant de la fenêtre, pour que le bureau l'associe au lanceur surface.desktop.
+	glfwWindowHintString(GLFW_X11_CLASS_NAME, "Surface");
+	glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "surface");
+	glfwWindowHintString(GLFW_WAYLAND_APP_ID, "surface");
 
 	window_ = glfwCreateWindow(1600, 900, "Surface", nullptr, nullptr);
 	if (!window_) return false;

@@ -52,6 +52,11 @@ layout(std430, binding = 0) readonly buffer ImportedPositions { float importedPo
 layout(std430, binding = 1) readonly buffer ImportedNormals { float importedNormals[]; };
 #endif
 
+#ifdef PROBE_POINTS
+// Indices (i, j) des points à relire, à plat : i0, j0, i1, j1...
+layout(std430, binding = 2) readonly buffer ProbeIndices { float probeIndices[]; };
+#endif
+
 // Équivalents des attributs de la version web, renseignés en tête de main() :
 // aIndex = (i, j) dans la grille, position = indice de la copie de symétrie.
 vec2 aIndex;
@@ -202,16 +207,25 @@ float computeDeformation(float u, float v, vec3 pos, vec3 norm) {
 
 void main() {
 	int row = int(uStepsV) + 1;
+#ifdef PROBE_POINTS
+	// Relecture de points (probePoints) : indices (i, j) fournis par le CPU, première copie.
+	float i = probeIndices[2 * gl_VertexID];
+	float j = probeIndices[2 * gl_VertexID + 1];
+	position = vec3(0.0);
+	int vertexId = int(i + 0.5) * row + int(j + 0.5);
+#else
 	float i = float(gl_VertexID / row);
 	float j = float(gl_VertexID % row);
-	aIndex = vec2(i, j);
 	position = symmetryCopy(gl_InstanceID);
+	int vertexId = gl_VertexID;
+#endif
+	aIndex = vec2(i, j);
 
 	float u = uMinU + i * uStepU;
 	float v = uMinV + j * uStepV;
 
 #ifdef IMPORTED_MESH
-	int base = 3 * gl_VertexID;
+	int base = 3 * vertexId;
 	vec3 pos = vec3(importedPositions[base], importedPositions[base + 1], importedPositions[base + 2]);
 	vec3 normal = normalize(vec3(importedNormals[base], importedNormals[base + 1], importedNormals[base + 2]));
 	if (any(isnan(normal)) || any(isinf(normal))) {

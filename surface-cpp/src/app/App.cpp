@@ -46,6 +46,7 @@ App::~App() {
 	if (recorder_) finishRecording();
 	surface_.reset();
 	helpers_.reset();
+	walkRenderer_.reset();
 	if (imguiReady_) {
 		ImGui_ImplOpenGL3_Shutdown();
 		ImGui_ImplGlfw_Shutdown();
@@ -314,6 +315,19 @@ void App::renderScene(const glm::mat4& projection) {
 	surface_->draw(params_, shading_, view_, camera_, projection);
 	if (!helpers_) helpers_ = std::make_unique<SceneHelpers>();
 	if (!cinema_.active) helpers_->draw(view_.helpers, projection * camera_.view(), view_.background);
+
+	// Mode marche : trace du marcheur, puis la mini-carte dans le coin (aussi dans les vidéos).
+	if (walking_) {
+		if (!walkRenderer_) walkRenderer_ = std::make_unique<WalkRenderer>();
+		std::vector<Walk::RibbonVertex> ribbon;
+		Walk::buildTraceRibbon(trace_, walker_, camera_.position(), ribbon);
+		walkRenderer_->drawTrace(ribbon, projection * camera_.view());
+		if (mapOn_) {
+			GLint viewport[4];
+			glGetIntegerv(GL_VIEWPORT, viewport);
+			walkRenderer_->drawMapPanel(viewport[2], viewport[3]);
+		}
+	}
 }
 
 void App::equationsChanged() {
@@ -350,8 +364,8 @@ void App::handleKeyShortcuts() {
 		if (ImGui::IsKeyPressed(ImGuiKey_KeypadSubtract) || ImGui::IsKeyPressed(ImGuiKey_Minus)) view_.rotateSpeed /= 1.2f;
 		return;
 	}
-	// Échap quitte la prise plein écran (comme la sortie du plein écran du navigateur).
-	if (cinema_.active && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+	// Échap quitte la prise plein écran (en marche, c'est handleWalkInput qui le gère).
+	if (cinema_.active && !walking_ && ImGui::IsKeyPressed(ImGuiKey_Escape)) {
 		if (recorder_) finishRecording();
 		endFullscreenTake();
 	}
@@ -362,7 +376,10 @@ void App::handleKeyShortcuts() {
 
 	// Les autres raccourcis suivent le caractère tapé (comme event.key), donc la disposition du clavier.
 	for (ImWchar c : io.InputQueueCharacters) {
+		if (walking_ && isWalkKey(c)) continue;   // touches du mode marche (walkHandleKeyDown passe d'abord)
 		switch (c) {
+		case 'w': toggleWalk(false); break;
+		case 'W': toggleWalk(true); break;
 		case 'o': importObjFile(); break;
 		case 'p':
 			if (auto path = FileDialog::open("Ouvrir une scène", FileDialog::userDirectory("DOCUMENTS"), "Scène JSON", "*.json"))
@@ -393,7 +410,7 @@ void App::handleKeyShortcuts() {
 		case 'B': view_.wireframe = !view_.wireframe; break;
 		case 'V': if (currentForm_ >= 0) camera_.viewOnAxis(forms_[size_t(currentForm_)].orient); break;
 		case 'Q': EquationTools::firstInputToOthers(params_); equationsChanged(); break;
-		case 'c': toggleTravelling(); break;
+		case 'c': if (!walking_) toggleTravelling(); break;
 		case 'F': toggleFullscreenTake(); break;
 		case 'L': video_.loop = !video_.loop; notify(video_.loop ? "Boucle parfaite activée" : "Boucle parfaite désactivée"); break;
 		default: break;
@@ -503,8 +520,9 @@ void App::handleCameraInput(float dt) {
 	lastMouseX_ = mx;
 	lastMouseY_ = my;
 
-	// La souris appartient à ImGui quand elle survole un panneau ; le travelling possède la caméra.
-	if (!ImGui::GetIO().WantCaptureMouse && !travelling_.active) {
+	// La souris appartient à ImGui quand elle survole un panneau ; le travelling et le
+	// marcheur possèdent la caméra.
+	if (!ImGui::GetIO().WantCaptureMouse && !travelling_.active && !walking_) {
 		if (glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS) camera_.rotate(dx, dy);
 		if (glfwGetMouseButton(window_, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS) camera_.pan(dx, dy);
 		if (pendingScroll_ != 0.0f) camera_.zoom(pendingScroll_);
@@ -521,7 +539,7 @@ void App::drawInterface(bool recording) {
 
 	PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
 		surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
-		surface_->positionOverride().has_value(), importedName_, travelling_.active,
+		surface_->positionOverride().has_value(), importedName_, travelling_.active, walking_,
 		recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
 	PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
 	if (actions.toggleUvToXy) {
@@ -535,7 +553,8 @@ void App::drawInterface(bool recording) {
 		actions.rebuildShader = true;
 	}
 	if (actions.resetEquations) { EquationTools::resetEquations(params_); actions.rebuildShader = true; }
-	if (actions.toggleTravelling) toggleTravelling();
+	if (actions.toggleTravelling && !walking_) toggleTravelling();
+	if (actions.toggleWalk) toggleWalk(false);
 	if (actions.fullscreenTake) toggleFullscreenTake();
 	if (actions.toggleRecording) {
 		if (recording) requestStopRecording();
@@ -587,6 +606,7 @@ void App::run() {
 		// La prise plein écran masque toute l'interface (cinemaHideOverlays).
 		if (!cinema_.active) {
 			drawInterface(recording);
+			drawWalkHud();
 			drawHistoryBar();
 			drawNotification(now);
 		} else if (cinema_.framesBeforeStart > 0 && --cinema_.framesBeforeStart == 0) {
@@ -595,6 +615,7 @@ void App::run() {
 		}
 
 		handleShortcuts();
+		handleWalkInput();
 		handleKeyShortcuts();
 		pollHistory(now);
 		handleCameraInput(dt);
@@ -603,6 +624,7 @@ void App::run() {
 		glfwGetFramebufferSize(window_, &fbw, &fbh);
 		glViewport(0, 0, fbw, fbh);
 		if (fbw > 0 && fbh > 0) {
+			renderWalkMap();
 			renderScene(camera_.projection(float(fbw) / float(fbh)));
 			if (recorder_ && recorder_->recording()) recordFrame();
 			drawVideoOverlay(fbw, fbh);

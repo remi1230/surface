@@ -122,6 +122,27 @@ int main() {
 			std::filesystem::remove(path);
 		}
 
+		// ---- Relecture de points (mode marche) : mêmes positions que le maillage dessiné ----
+		{
+			SurfaceParams single = params;
+			single.symmetrizeZ = 1;
+			single.position = glm::vec3(0.0f);
+			single.textInputSymR = "m(2)";   // avec déformation, pour vérifier tout le pipeline
+			mesh.rebuild(single);
+			ExportGeometry drawn;
+			mesh.captureGeometry(single, shading, view, camera, drawn, error);
+			std::vector<glm::vec2> idx = {{0, 0}, {5, 7}, {float(single.stepsU), float(single.stepsV)}, {17, 3}};
+			std::vector<glm::vec3> probed;
+			CHECK(mesh.probePoints(idx, probed, single, shading, view, camera));
+			float maxDiff = 0.0f;
+			for (size_t k = 0; k < idx.size() && k < probed.size(); ++k) {
+				const size_t vertex = size_t(idx[k].x) * size_t(single.stepsV + 1) + size_t(idx[k].y);
+				maxDiff = std::max(maxDiff, glm::length(probed[k] - drawn.positions[vertex]));
+			}
+			CHECK(probed.size() == idx.size() && maxDiff < 1e-4f);
+			mesh.rebuild(params);
+		}
+
 		// ---- Fichiers ----
 		const std::string obj = (tmp / "surface_test.surface.obj").string();
 		const std::string stl = (tmp / "surface_test.stl").string();

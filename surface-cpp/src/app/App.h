@@ -12,9 +12,11 @@
 #include "core/History.h"
 #include "core/Params.h"
 #include "core/Scene.h"
+#include "core/Walk.h"
 #include "core/ShaderLibrary.h"
 #include "render/OrbitCamera.h"
 #include "render/SceneHelpers.h"
+#include "render/WalkRenderer.h"
 #include "render/SurfaceMesh.h"
 #include "render/VideoRecorder.h"
 #include "ui/ShaderEditor.h"
@@ -97,6 +99,22 @@ private:
 	void endFullscreenTake();
 	void setFullscreen(bool fullscreen);
 
+	// ---- AppWalk.cpp : mode marche (walk.js, agents.js, trace.js ; sans le jeu) ----
+	Walk::Domain walkDomain() const;
+	Walk::ProbeFn walkProbe();
+	std::string walkGeometryKey() const;
+	bool startWalk(bool autopilot);
+	void stopWalk();
+	void toggleWalk(bool autopilot);
+	void walkOnSurfaceRebuilt();
+	void walkUpdate(float dt, bool snap = false);
+	/// Touches et souris du mode marche ; renvoie true si `c` est une touche du mode marche.
+	void handleWalkInput();
+	static bool isWalkKey(unsigned c);
+	void captureCursor(bool capture);
+	void renderWalkMap();
+	void drawWalkHud();
+
 	GLFWwindow* window_ = nullptr;
 	bool imguiReady_ = false;
 
@@ -146,6 +164,20 @@ private:
 	float rotStep_ = 0.0f;         ///< Boucle parfaite : rotation par image
 	float videoFov_ = 0.8f;
 	float videoAspect_ = 1.0f;
+
+	// Mode marche
+	bool walking_ = false;
+	Walk::Walker walker_;
+	Walk::Trace trace_;
+	Walk::Domain walkDomain_;
+	std::string walkKey_;            ///< Géométrie relevée (pour refaire le relevé quand elle change)
+	std::unique_ptr<WalkRenderer> walkRenderer_;
+	bool mapOn_ = false;
+	int mapFrame_ = 0;
+	OrbitCamera mapCamera_;
+	bool cursorCaptured_ = false;    ///< Regard à la souris (curseur capturé)
+	double walkCursorX_ = 0.0, walkCursorY_ = 0.0;
+	bool walkCinemaLoop_ = false;    ///< Prise en marche : s'arrêter quand le rail boucle
 
 	/// glo.travelling : spirale autour de la cible, pose de départ figée à l'entrée.
 	struct Travelling {

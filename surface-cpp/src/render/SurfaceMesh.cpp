@@ -38,6 +38,7 @@ const char* kVarNames[13] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "
 } // namespace
 
 SurfaceMesh::~SurfaceMesh() {
+	if (probeBuffers_[0]) glDeleteBuffers(2, probeBuffers_);
 	if (importBuffers_[0]) glDeleteBuffers(2, importBuffers_);
 	if (ebo_) glDeleteBuffers(1, &ebo_);
 	if (vao_) glDeleteVertexArrays(1, &vao_);
@@ -154,7 +155,7 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	fragmentErrors_.clear();
 	deformErrors_.clear();
 	positionErrors_.clear();
-	if (ok) { vertexSource_ = vertexSrc; return true; }
+	if (ok) { vertexSource_ = vertexSrc; ++geometryVersion_; return true; }
 
 	if (program_.failedStage() == ShaderProgram::Stage::Fragment) {
 		fragmentErrors_ = parseShaderLog(program_.failedLog());
@@ -386,5 +387,48 @@ bool SurfaceMesh::captureGeometry(const SurfaceParams& params, const ShadingPara
 		const uint32_t offset = uint32_t(c * verticesPerCopy);
 		for (uint32_t idx : indices_) out.indices.push_back(idx + offset);
 	}
+	return true;
+}
+
+bool SurfaceMesh::probePoints(const std::vector<glm::vec2>& indices, std::vector<glm::vec3>& positions,
+	const SurfaceParams& params, const ShadingParams& shading, const ViewState& view, const OrbitCamera& camera) {
+	positions.clear();
+	if (vertexSource_.empty() || indices.empty()) return false;
+
+	// Programme de relecture : le vertex shader affiché, en mode PROBE_POINTS.
+	if (probeSource_ != vertexSource_) {
+		std::string src = vertexSource_;
+		replaceFirst(src, "#version 460 core\n", "#version 460 core\n#define PROBE_POINTS\n");
+		static const char* kFragment = "#version 460 core\nout vec4 fragColor;\nvoid main() { fragColor = vec4(0.0); }\n";
+		if (!probeProgram_.build(src, kFragment, {"vPosition"})) return false;
+		probeSource_ = vertexSource_;
+	}
+	if (!probeBuffers_[0]) glGenBuffers(2, probeBuffers_);
+	if (indices.size() > probeCapacity_) {
+		probeCapacity_ = std::max<size_t>(indices.size(), 256);
+		glBindBuffer(GL_SHADER_STORAGE_BUFFER, probeBuffers_[0]);
+		glBufferData(GL_SHADER_STORAGE_BUFFER, GLsizeiptr(probeCapacity_ * sizeof(glm::vec2)), nullptr, GL_DYNAMIC_DRAW);
+		glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, probeBuffers_[1]);
+		glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, GLsizeiptr(probeCapacity_ * sizeof(glm::vec3)), nullptr, GL_STREAM_READ);
+	}
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, probeBuffers_[0]);
+	glBufferSubData(GL_SHADER_STORAGE_BUFFER, 0, GLsizeiptr(indices.size() * sizeof(glm::vec2)), indices.data());
+	glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
+
+	applyUniforms(probeProgram_, params, shading, view, camera, camera.projection(1.0f));
+	glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 2, probeBuffers_[0]);
+	glEnable(GL_RASTERIZER_DISCARD);
+	glBindVertexArray(vao_);
+	glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, probeBuffers_[1]);
+	glBeginTransformFeedback(GL_POINTS);
+	glDrawArrays(GL_POINTS, 0, GLsizei(indices.size()));
+	glEndTransformFeedback();
+	glBindVertexArray(0);
+	glDisable(GL_RASTERIZER_DISCARD);
+
+	positions.resize(indices.size());
+	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, probeBuffers_[1]);
+	glGetBufferSubData(GL_TRANSFORM_FEEDBACK_BUFFER, 0, GLsizeiptr(positions.size() * sizeof(glm::vec3)), positions.data());
+	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0);
 	return true;
 }

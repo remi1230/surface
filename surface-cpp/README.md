@@ -68,6 +68,23 @@ l'équation de déformation, et est enregistré dans `~/.local/share/surface/nor
 Les boîtes de dialogue utilisent `zenity` (installé avec GNOME) ; sans lui, les fichiers vont
 directement dans `~/Documents`.
 
+## Mode marche
+
+**W** (ou « Mode marche » dans la section Temps) pour parcourir la surface en vue subjective,
+**Maj+W** en pilote automatique. Le marcheur vit en (u, v) ; sa position vient de la relecture
+GPU du vertex shader qui dessine la surface (`SurfaceMesh::probePoints`), donc le sol est
+exactement la surface affichée, blender, vagues et déformation comprises (première copie de
+symétrie). Comme sur le web : pas métrique par la première forme fondamentale, patch de
+Catmull-Rom pour un repère lisse, coutures fermées ou tordues (tore, Möbius, Klein en 8),
+gravité vers la surface.
+
+↑↓ marcher, ←→ pas de côté, A/E tourner, Espace sauter, clic pour le regard à la souris
+(Échap libère), Maj+↑↓ hauteur du point de vue, PgPréc/PgSuiv vitesse, Maj+PgPréc/PgSuiv
+taille du marcheur (donc du monde), M mini-carte, T trace, R rail (un tour exact le long de
+la direction qui se referme), X changer de côté, Échap quitter. Maj+F en marche lance une
+prise plein écran ; avec R pendant la prise, elle s'arrête d'elle-même au bout du tour et
+boucle. Le jeu de la version web (ennemis, projectiles) n'est pas porté.
+
 ## Éditeur de maillage, repères, raccourcis
 
 - **Éditeur de maillage** (section Équations) : du GLSL qui écrit `outPos` remplace les
@@ -99,6 +116,8 @@ ctest --test-dir build --output-on-failure
   doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
 - `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés.
 - `scene` : lecture et aller-retour sans perte des 11 scènes d'exemple, historique.
+- `walk` : le marcheur sur des surfaces analytiques (coutures du tore et du ruban de Möbius,
+  géodésique sur la sphère, rail qui boucle, saut, bords, trace, surface animée).
 - `gpu_export` : les scènes d'exemple compilent, la relecture GPU donne le bon maillage
   (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
   les images envoyées (vérifié avec ffprobe).
@@ -133,4 +152,4 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
 5. ✅ Scènes JSON (compatibles web), export OBJ/STL, historique, vidéo, rotation automatique
 6. En cours : ✅ finitions (police, raccourcis, repères, éditeur de maillage, import OBJ) ;
-   ✅ travelling cinématique et prise plein écran ; mode marche
+   ✅ travelling cinématique et prise plein écran ; ✅ mode marche (sans le jeu)

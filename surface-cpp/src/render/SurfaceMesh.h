@@ -74,6 +74,19 @@ public:
 	bool captureGeometry(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
 		const OrbitCamera& camera, ExportGeometry& out, std::string& error);
 
+	/**
+	 * Relit la position (coordonnées objet, première copie) de points de la grille donnés
+	 * par leurs indices (i, j), en exécutant le vertex shader même qui dessine la surface
+	 * (probePoints, js/GPUShaderMesh.js) : équations, blender, vagues, déformation...
+	 * Seuls des indices entiers tombent exactement sur le maillage dessiné.
+	 * Le programme et les buffers sont gardés d'un appel à l'autre.
+	 */
+	bool probePoints(const std::vector<glm::vec2>& indices, std::vector<glm::vec3>& positions,
+		const SurfaceParams& params, const ShadingParams& shading, const ViewState& view, const OrbitCamera& camera);
+
+	/// Incrémenté à chaque recompilation réussie ou changement de maillage importé.
+	unsigned geometryVersion() const { return geometryVersion_; }
+
 	/// Matrice monde du maillage : échelle, rotation (Z, X puis Y, comme Babylon), translation.
 	static glm::mat4 worldMatrix(const SurfaceParams& params);
 
@@ -109,6 +122,13 @@ private:
 	std::string positionCode_;
 	std::string vertexSource_;   ///< Dernier vertex shader compilé (réutilisé pour l'export)
 	std::vector<uint32_t> indices_;   ///< Copie CPU des indices (pour l'export)
+
+	unsigned geometryVersion_ = 0;
+	// Relecture de points : programme (recompilé quand le vertex shader change) et buffers.
+	ShaderProgram probeProgram_;
+	std::string probeSource_;
+	GLuint probeBuffers_[2] = {0, 0};   ///< SSBO des indices, buffer de transform feedback
+	size_t probeCapacity_ = 0;
 
 	bool imported_ = false;
 	GLuint importBuffers_[2] = {0, 0};   ///< SSBO positions et normales du maillage importé

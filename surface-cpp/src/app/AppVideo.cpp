@@ -18,6 +18,7 @@
 
 void App::stepSimulation(float dt) {
 	if (view_.playing) view_.t += dt * view_.timeSpeed;
+	if (walking_) { walkUpdate(dt); return; }                    // le marcheur possède la caméra
 	if (travelling_.active) { updateTravelling(dt); return; }   // la spirale possède la caméra
 
 	if (view_.rotateType == AutoRotate::None) return;
@@ -46,18 +47,20 @@ void App::startRecording() {
 	VideoRecorder::Settings settings;
 	settings.webm = video_.webm;
 	settings.fps = video_.fps;
+	// Champ de la caméra qui filme : orbite, ou caméra du marcheur (fov 1,2).
+	const float baseFov = camera_.freePose && camera_.freePose->fov > 0.0f ? camera_.freePose->fov : camera_.fov;
 	if (video_.fullFrame) {
 		settings.width = fbw * video_.fullScale;
 		settings.height = fbh * video_.fullScale;
 		videoAspect_ = float(fbw) / float(fbh);
-		videoFov_ = camera_.fov;
+		videoFov_ = baseFov;
 	} else {
 		// Le carré centré de l'écran, rendu directement à la résolution voulue : même cadrage
 		// qu'un recadrage de la vue, sans perte de netteté.
 		settings.width = settings.height = video_.squareSize;
 		videoAspect_ = 1.0f;
 		const float fraction = std::min(cropSize(fbw, fbh) / float(fbh), 4.0f);
-		videoFov_ = 2.0f * std::atan(fraction * std::tan(camera_.fov * 0.5f));
+		videoFov_ = 2.0f * std::atan(fraction * std::tan(baseFov * 0.5f));
 	}
 
 	// Fichier horodaté dans le dossier Vidéos.
@@ -70,7 +73,12 @@ void App::startRecording() {
 	// ici, au plus près de rotateSpeed, et le temps t repart de zéro.
 	framesPerTurn_ = 0;
 	rotStep_ = 0.0f;
-	if (video_.loop) {
+	if (walking_) {
+		// Prise en marche : le tour et le temps repartent de la première image (walk cinema).
+		walker_.railTravelled = 0;
+		walker_.railDone = false;
+		view_.t = 0.0f;
+	} else if (video_.loop) {
 		if (view_.rotateType == AutoRotate::None) view_.rotateType = AutoRotate::Alpha;
 		const float perFrame = view_.rotateSpeed * (1.0f / float(settings.fps)) * 60.0f;
 		const float turns = perFrame != 0.0f ? glm::two_pi<float>() / std::fabs(perFrame) : 0.0f;
@@ -220,6 +228,13 @@ void App::toggleFullscreenTake() {
 		if (recorder_) { notify("Une prise est déjà en cours.", true); return; }
 		cinema_.active = true;
 		cinema_.savedFullFrame = video_.fullFrame;
+		if (walking_) {
+			// La prise en marche s'ouvre sur une image fixe, en main ; R engage le tour en boucle.
+			Walk::disengageAutoDrive(walker_);
+			walker_.autopilot = false;
+			walkCinemaLoop_ = false;
+			captureCursor(false);
+		}
 		video_.fullFrame = true;
 		setFullscreen(true);
 		cinema_.framesBeforeStart = 10;   // la prise démarre une fois la fenêtre redimensionnée

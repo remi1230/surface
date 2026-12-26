@@ -79,6 +79,7 @@ add_library(surface_core STATIC
 	src/core/History.cpp
 	src/core/EquationTools.cpp
 	src/core/ObjImport.cpp
+	src/core/Walk.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json PkgConfig::PCRE2)
@@ -100,6 +101,8 @@ add_executable(surface
 	src/app/FileDialog.cpp
 	src/render/VideoRecorder.cpp
 	src/render/SceneHelpers.cpp
+	src/render/WalkRenderer.cpp
+	src/app/AppWalk.cpp
 )
 target_link_libraries(surface PRIVATE surface_core imgui textedit glfw PkgConfig::EPOXY OpenGL::GL)
 target_compile_definitions(surface PRIVATE
@@ -153,3 +156,7 @@ target_compile_definitions(test_gpu_export PRIVATE
 	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
 add_test(NAME gpu_export COMMAND test_gpu_export)
+
+add_executable(test_walk tests/test_walk.cpp)
+target_link_libraries(test_walk PRIVATE surface_core)
+add_test(NAME walk COMMAND test_walk)

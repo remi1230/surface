@@ -254,6 +254,9 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::SliderFloat("Vitesse de rotation", &view.rotateSpeed, -0.05f, 0.05f, "%.4f");
 		if (ImGui::Button(info.travelling ? "Arrêter le travelling (C)" : "Travelling (C)")) actions.toggleTravelling = true;
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Caméra en spirale automatique autour de la surface.");
+		ImGui::SameLine();
+		if (ImGui::Button(info.walking ? "Quitter la marche (W)" : "Mode marche (W)")) actions.toggleWalk = true;
+		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Parcourir la surface en vue subjective (Maj+W : pilote automatique).");
 		ImGui::Checkbox("Fil de fer", &view.wireframe);
 		ImGui::ColorEdit3("Fond", &view.background.x);
 		if (ImGui::Button("Recadrer la caméra")) actions.resetCamera = true;

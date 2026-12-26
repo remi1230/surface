@@ -131,9 +131,11 @@ glm::mat4 OrbitCamera::view() const {
 }
 
 glm::mat4 OrbitCamera::projection(float aspect) const {
-	return projection(aspect, fov);
+	return projection(aspect, freePose && freePose->fov > 0.0f ? freePose->fov : fov);
 }
 
 glm::mat4 OrbitCamera::projection(float aspect, float fovY) const {
-	return glm::perspectiveLH_NO(fovY, aspect, minZ, maxZ);
+	const float nearZ = freePose && freePose->nearZ > 0.0f ? freePose->nearZ : minZ;
+	const float farZ = freePose && freePose->farZ > 0.0f ? freePose->farZ : maxZ;
+	return glm::perspectiveLH_NO(fovY, aspect, nearZ, farZ);
 }

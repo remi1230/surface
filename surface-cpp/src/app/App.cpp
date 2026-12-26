@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <regex>
+#include <string>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -58,6 +59,14 @@ App::~App() {
 
 bool App::init() {
 	glfwSetErrorCallback(glfwErrorCallback);
+	// Sous Wayland, GLFW ne peut pas placer les fenêtres et ImGui y désactive les fenêtres
+	// détachables (multi-viewports) : on passe par XWayland quand il est là.
+	// SURFACE_PLATFORM=wayland garde Wayland natif (fenêtres non détachables).
+	const char* platform = std::getenv("SURFACE_PLATFORM");
+	const char* display = std::getenv("DISPLAY");
+	const bool forceWayland = platform && std::string(platform) == "wayland";
+	if (!forceWayland && display && *display && glfwPlatformSupported(GLFW_PLATFORM_X11))
+		glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11);
 	if (!glfwInit()) return false;
 
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
@@ -82,6 +91,13 @@ bool App::init() {
 	ImGui::CreateContext();
 	ImGuiIO& io = ImGui::GetIO();
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+	// Fenêtres détachables : un panneau ou un éditeur tiré hors de la fenêtre devient une vraie
+	// fenêtre du système, que l'on peut poser sur un autre écran.
+	if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) {
+		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+		ImGui::GetStyle().WindowRounding = 0.0f;   // recommandé : les fenêtres système n'ont pas de coins arrondis
+		ImGui::GetStyle().Colors[ImGuiCol_WindowBg].w = 1.0f;
+	}
 	ImGui::StyleColorsDark();
 	// Polices DejaVu (fournies par Ubuntu) : accents, tirets, flèches... ; chasse fixe pour le code.
 	const char* uiFont = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
@@ -633,6 +649,14 @@ void App::run() {
 
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
+		// Fenêtres détachées : chacune est une fenêtre système avec son propre rendu ImGui.
+		if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+			GLFWwindow* context = glfwGetCurrentContext();
+			ImGui::UpdatePlatformWindows();
+			ImGui::RenderPlatformWindowsDefault();
+			glfwMakeContextCurrent(context);
+		}
 
 		if (capturePath && ++frame == 60) {
 			writeFramebufferPPM(capturePath, fbw, fbh);

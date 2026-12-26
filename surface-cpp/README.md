@@ -68,6 +68,15 @@ l'équation de déformation, et est enregistré dans `~/.local/share/surface/nor
 Les boîtes de dialogue utilisent `zenity` (installé avec GNOME) ; sans lui, les fichiers vont
 directement dans `~/Documents`.
 
+## Fenêtres détachables
+
+Les panneaux et les éditeurs de code peuvent être tirés hors de la fenêtre principale : ils
+deviennent de vraies fenêtres du système, que l'on peut placer sur un autre écran (et
+rattacher en les ramenant sur la fenêtre principale). Sous Wayland, GLFW ne sait pas placer
+les fenêtres et ImGui y désactive cette fonction : l'application passe donc par XWayland
+quand il est disponible. `SURFACE_PLATFORM=wayland ./build/surface` garde Wayland natif,
+sans fenêtres détachables.
+
 ## Mode marche
 
 **W** (ou « Mode marche » dans la section Temps) pour parcourir la surface en vue subjective,

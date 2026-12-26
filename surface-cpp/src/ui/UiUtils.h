@@ -5,11 +5,13 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 
-/// Demande (pour l'image suivante) de ramener toutes les fenêtres dans la fenêtre principale.
-inline bool& gatherWindowsRequested() {
-	static bool requested = false;
-	return requested;
+/// Demande de ramener toutes les fenêtres dans la fenêtre principale : nombre d'images
+/// restantes (la demande peut venir après l'affichage des fenêtres dans l'image courante).
+inline int& gatherWindowsFrames() {
+	static int frames = 0;
+	return frames;
 }
+inline void requestGatherWindows() { gatherWindowsFrames() = 2; }
 
 /**
  * À appeler juste après ImGui::Begin : garde la barre de titre de la fenêtre atteignable
@@ -19,34 +21,35 @@ inline bool& gatherWindowsRequested() {
  * On agit sur la fenêtre racine de l'ancrage : quand plusieurs fenêtres sont ancrées
  * ensemble, c'est leur fenêtre hôte qui porte la barre d'onglets et la position.
  * Avec les fenêtres détachables (multi-viewports), la référence est l'écran où se trouve
- * la barre de titre (et non la fenêtre principale) : la fenêtre doit y tenir entièrement
- * en hauteur, barre de titre comprise, et ne pas dépasser sa taille.
+ * la barre de titre (et non la fenêtre principale) : la fenêtre doit y tenir entièrement,
+ * barre de titre et coin de redimensionnement compris, et ne pas dépasser sa taille.
  */
 inline void keepTitleBarVisible() {
 	ImGuiWindow* window = ImGui::GetCurrentWindow();
 	ImGuiWindow* root = window->RootWindowDockTree ? window->RootWindowDockTree : window;
 	const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 	const float titleHeight = ImGui::GetFrameHeight();
-	const float margin = 80.0f;   // largeur de barre de titre qui reste visible au minimum
 
 	auto clampInto = [&](ImVec2 workPos, ImVec2 workSize) {
 		ImVec2 size = root->Size;
 		const ImVec2 maxSize(std::max(workSize.x, 200.0f), std::max(workSize.y, 100.0f));
 		const bool shrink = size.x > maxSize.x || size.y > maxSize.y;
 		size = ImVec2(std::min(size.x, maxSize.x), std::min(size.y, maxSize.y));
+		// Entièrement dans l'écran, coin de redimensionnement compris (la taille y tient, cf. ci-dessus).
 		ImVec2 pos = root->Pos;
-		pos.y = std::clamp(pos.y, workPos.y, workPos.y + workSize.y - titleHeight);
-		pos.x = std::clamp(pos.x, workPos.x - size.x + margin, workPos.x + workSize.x - margin);
+		pos.y = std::clamp(pos.y, workPos.y, workPos.y + workSize.y - size.y);
+		pos.x = std::clamp(pos.x, workPos.x, workPos.x + workSize.x - size.x);
 		if (shrink) ImGui::SetWindowSize(root, size, ImGuiCond_Always);
 		if (pos.x != root->Pos.x || pos.y != root->Pos.y) ImGui::SetWindowPos(root, pos, ImGuiCond_Always);
 	};
 
-	// « Ramener toutes les fenêtres » : en haut à gauche de la fenêtre principale.
-	if (gatherWindowsRequested() && root != nullptr && !(root->Flags & ImGuiWindowFlags_NoMove)) {
+	// « Ramener toutes les fenêtres » : en haut à gauche de la fenêtre principale, réduites
+	// pour laisser voir la scène.
+	if (gatherWindowsFrames() > 0 && root != nullptr && !(root->Flags & ImGuiWindowFlags_NoMove)) {
 		const ImVec2 target(mainViewport->WorkPos.x + 40.0f, mainViewport->WorkPos.y + 40.0f);
 		ImGui::SetWindowPos(root, target, ImGuiCond_Always);
-		ImGui::SetWindowSize(root, ImVec2(std::min(root->Size.x, mainViewport->WorkSize.x - 80.0f),
-			std::min(root->Size.y, mainViewport->WorkSize.y - 80.0f)), ImGuiCond_Always);
+		ImGui::SetWindowSize(root, ImVec2(std::min(root->Size.x, mainViewport->WorkSize.x * 0.45f),
+			std::min(root->Size.y, mainViewport->WorkSize.y * 0.8f)), ImGuiCond_Always);
 		return;
 	}
 

@@ -272,6 +272,8 @@ void App::redo() {
 
 void App::handleShortcuts() {
 	const ImGuiIO& io = ImGui::GetIO();
+	// Ctrl+Maj+R marche partout, même si une fenêtre masque le menu Affichage.
+	if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_R, ImGuiInputFlags_RouteGlobal)) requestGatherWindows();
 	// Pas de raccourci global pendant la saisie d'un texte ou dans un éditeur de shader.
 	if (io.WantTextInput || editor_.focused() || deformEditor_.focused() || geometryEditor_.focused()) return;
 	if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_Z)) undo();
@@ -316,7 +318,7 @@ void App::drawMenuBar() {
 	}
 	if (ImGui::BeginMenu("Affichage")) {
 		// Filet de sécurité : récupère une fenêtre perdue (autre écran débranché, barre de titre hors d'atteinte...).
-		if (ImGui::MenuItem("Ramener toutes les fenêtres")) gatherWindowsRequested() = true;
+		if (ImGui::MenuItem("Ramener toutes les fenêtres", "Ctrl+Maj+R")) requestGatherWindows();
 		ImGui::EndMenu();
 	}
 	ImGui::EndMainMenuBar();

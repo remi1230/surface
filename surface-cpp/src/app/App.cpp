@@ -648,7 +648,7 @@ void App::run() {
 			if (!cinema_.active) drawHelperLabels(fbw, fbh);
 		}
 
-		gatherWindowsRequested() = false;   // les fenêtres se sont ramenées pendant cette image
+		if (gatherWindowsFrames() > 0) --gatherWindowsFrames();
 		ImGui::Render();
 		ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 

@@ -127,6 +127,11 @@ boucle. Le jeu de la version web (ennemis, projectiles) n'est pas porté.
 
 ## Éditeur de maillage, repères, raccourcis
 
+- **Clic droit sur un curseur** ou un champ numérique : retour à sa valeur par défaut (π pour
+  l'angle de symétrie, 1 pour l'échelle, 64 pour M...). Le domaine u, v, les pas, la boîte et la
+  résolution implicites reviennent à la valeur de la forme courante (v = π/2 pour la sphère).
+- **Domaine** : les boutons - / + avancent par π/16, en se calant sur les multiples de π/16, et la
+  valeur s'affiche en fraction de π quand elle en est une (« π/2 »).
 - **Éditeur de maillage** (section Équations) : du GLSL qui écrit `outPos` remplace les
   équations ; les directives `@stepsU`, `@stepsV`, `@uRange`, `@vRange` de l'en-tête sont relues.
 - **Repères** : grille graduée, axes et plans XY / XZ / YZ.

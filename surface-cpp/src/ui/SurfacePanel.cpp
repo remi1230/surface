@@ -1,6 +1,8 @@
 #include "ui/SurfacePanel.h"
 
 #include <algorithm>
+#include <cmath>
+#include <string>
 
 #include <imgui.h>
 #include <imgui_stdlib.h>
@@ -12,6 +14,102 @@ namespace {
 
 const char* kCoordsLabels[] = {"Cartésien", "Sphérique", "Cylindrique", "Implicite"};
 const char* kVarLabels[13] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"};
+
+// ---------------------------------------------------------------------------
+// Curseurs remis à leur valeur par défaut par un clic droit
+// ---------------------------------------------------------------------------
+
+/// Réglages d'une session neuve : un clic droit sur un curseur y revient (π pour l'angle de symétrie...).
+struct DefaultState {
+	SurfaceParams params;
+	ShadingParams shading;
+	ViewState view;
+	VideoSettings video;
+};
+const DefaultState kDefaults;
+
+/// Clic droit sur le dernier widget : remet `value` à `def`.
+template <class T>
+bool resetOnRightClick(T& value, const T& def) {
+	if (!ImGui::IsItemHovered() || !ImGui::IsMouseClicked(ImGuiMouseButton_Right)) return false;
+	value = def;
+	return true;
+}
+
+bool slider(const char* label, float& v, float def, float min, float max, const char* format = "%.3f") {
+	const bool changed = ImGui::SliderFloat(label, &v, min, max, format);
+	return resetOnRightClick(v, def) || changed;
+}
+
+bool sliderInt(const char* label, int& v, int def, int min, int max, const char* format = "%d") {
+	const bool changed = ImGui::SliderInt(label, &v, min, max, format);
+	return resetOnRightClick(v, def) || changed;
+}
+
+bool drag(const char* label, float& v, float def, float speed, float min = 0.0f, float max = 0.0f) {
+	const bool changed = ImGui::DragFloat(label, &v, speed, min, max);
+	return resetOnRightClick(v, def) || changed;
+}
+
+bool slider3(const char* label, glm::vec3& v, const glm::vec3& def, float min, float max) {
+	const bool changed = ImGui::SliderFloat3(label, &v.x, min, max);
+	return resetOnRightClick(v, def) || changed;
+}
+
+bool drag3(const char* label, glm::vec3& v, const glm::vec3& def, float speed, float min = 0.0f, float max = 0.0f) {
+	const bool changed = ImGui::DragFloat3(label, &v.x, speed, min, max);
+	return resetOnRightClick(v, def) || changed;
+}
+
+bool color3(const char* label, glm::vec3& v, const glm::vec3& def) {
+	// NoOptions : le clic droit ouvrirait sinon le menu de format (RGB, HSV...).
+	const bool changed = ImGui::ColorEdit3(label, &v.x, ImGuiColorEditFlags_NoOptions);
+	return resetOnRightClick(v, def) || changed;
+}
+
+/// Valeurs fixées par la forme courante (domaine, pas, boîte et résolution implicites) : un clic
+/// droit sur ces curseurs y revient. Sans forme reconnue, ce sont celles d'une session neuve.
+SurfaceParams formDefaults(const PanelInfo& info, const SurfaceParams& params) {
+	SurfaceParams defaults = kDefaults.params;
+	if (info.currentForm >= 0 && info.forms[size_t(info.currentForm)].coordsType == params.coordsType)
+		applyForm(info.forms[size_t(info.currentForm)], defaults);
+	return defaults;
+}
+
+constexpr float kPiStep = glm::pi<float>() / 16.0f;
+
+/// Boutons - / + du domaine : multiple de π/16 suivant (ou précédent), pour retomber sur π/2, π...
+float stepByPiSixteenth(float value, int direction) {
+	const float k = value / kPiStep;
+	const float next = direction > 0 ? std::floor(k + 1e-3f) + 1.0f : std::ceil(k - 1e-3f) - 1.0f;
+	return std::clamp(next * kPiStep, kPiStep, 4.0f * glm::pi<float>());
+}
+
+/// « π/2 », « 3π/4 »... si la valeur est un multiple de π/16, sinon vide.
+std::string piFraction(float value) {
+	const float k = value / kPiStep;
+	const int n = int(std::lround(k));
+	if (n <= 0 || std::abs(k - float(n)) > 1e-3f) return "";
+	int num = n, den = 16;
+	while (den > 1 && num % 2 == 0) { num /= 2; den /= 2; }
+	std::string text = (num == 1 ? "" : std::to_string(num)) + "π";
+	return den == 1 ? text : text + "/" + std::to_string(den);
+}
+
+/// Curseur du domaine (u ou v) : boutons - / + par π/16, valeur en fraction de π si elle en est une.
+void domainSlider(const char* name, float& value, float def) {
+	ImGui::PushID(name);
+	slider(name, value, def, 0.01f, 4.0f * glm::pi<float>());
+	ImGui::SameLine();
+	if (ImGui::SmallButton("-")) value = stepByPiSixteenth(value, -1);
+	ImGui::SameLine();
+	if (ImGui::SmallButton("+")) value = stepByPiSixteenth(value, +1);
+	if (const std::string fraction = piFraction(value); !fraction.empty()) {
+		ImGui::SameLine();
+		ImGui::TextDisabled("%s", fraction.c_str());
+	}
+	ImGui::PopID();
+}
 
 /// Libellés des trois équations principales selon le système (cf. PositionGLSL.cpp).
 struct EquationLabels { const char* x; const char* y; const char* z; };
@@ -95,8 +193,9 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		// La surface est recalculée par le GPU dès qu'un réglage change : seule l'équation recompile.
 		actions.rebuildShader |= equationInput("f(x, y, z) = 0", params.textInputImplicit, EquationField::Implicit, info.equationErrors);
 		ImGui::TextDisabled("f < 0 à l'intérieur ; x, y, z, t, u et v (angles), A–M");
-		ImGui::SliderFloat("Boîte", &params.implicitBound, 0.25f, 24.0f, "± %.2f");
-		ImGui::SliderInt("Résolution", &params.implicitResolution, 16, 256, "%d³");
+		const SurfaceParams fromForm = formDefaults(info, params);
+		slider("Boîte", params.implicitBound, fromForm.implicitBound, 0.25f, 24.0f, "± %.2f");
+		sliderInt("Résolution", params.implicitResolution, fromForm.implicitResolution, 16, 256, "%d³");
 		if (!info.implicitLimit.empty()) {
 			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 180, 90, 255));
 			ImGui::TextWrapped("%s", info.implicitLimit.c_str());
@@ -148,10 +247,10 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	// ---------------- Transformations ----------------
 	if (ImGui::CollapsingHeader("Transformations")) {
 		const float pi = glm::pi<float>();
-		ImGui::DragFloat3("Échelle", &params.scaling.x, 0.01f, 0.0f, 24.0f);
-		ImGui::SliderFloat3("Rotation", &params.rotation.x, -2.0f * pi, 2.0f * pi);
-		ImGui::DragFloat3("Position##mesh", &params.position.x, 0.01f, -24.0f, 24.0f);
-		ImGui::DragFloat3("Centre de symétrie", &params.centerSymmetry.x, 0.05f, -24.0f, 24.0f);
+		drag3("Échelle", params.scaling, kDefaults.params.scaling, 0.01f, 0.0f, 24.0f);
+		slider3("Rotation", params.rotation, kDefaults.params.rotation, -2.0f * pi, 2.0f * pi);
+		drag3("Position##mesh", params.position, kDefaults.params.position, 0.01f, -24.0f, 24.0f);
+		drag3("Centre de symétrie", params.centerSymmetry, kDefaults.params.centerSymmetry, 0.05f, -24.0f, 24.0f);
 		if (ImGui::Button("Réinitialiser##transformations")) {
 			params.scaling = glm::vec3(1.0f);
 			params.rotation = params.position = params.centerSymmetry = glm::vec3(0.0f);
@@ -160,10 +259,10 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 
 	// ---------------- Symétrisation ----------------
 	if (ImGui::CollapsingHeader("Symétrisation")) {
-		ImGui::SliderInt("Copies X", &params.symmetrizeX, 1, 48);
-		ImGui::SliderInt("Copies Y", &params.symmetrizeY, 1, 48);
-		ImGui::SliderInt("Copies Z", &params.symmetrizeZ, 1, 48);
-		ImGui::SliderFloat("Angle", &params.symmetrizeAngle, glm::pi<float>() / 16.0f, 4.0f * glm::pi<float>());
+		sliderInt("Copies X", params.symmetrizeX, kDefaults.params.symmetrizeX, 1, 48);
+		sliderInt("Copies Y", params.symmetrizeY, kDefaults.params.symmetrizeY, 1, 48);
+		sliderInt("Copies Z", params.symmetrizeZ, kDefaults.params.symmetrizeZ, 1, 48);
+		slider("Angle", params.symmetrizeAngle, kDefaults.params.symmetrizeAngle, glm::pi<float>() / 16.0f, 4.0f * glm::pi<float>());
 		static const char* kOrders[] = {"xyz", "xzy", "yxz", "yzx", "zxy", "zyx"};
 		if (ImGui::BeginCombo("Ordre", params.symmetrizeOrder.c_str())) {
 			for (const char* order : kOrders)
@@ -174,27 +273,27 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		if (ImGui::RadioButton("ADD", &mode, 0)) params.addSymmetry = true;
 		ImGui::SameLine();
 		if (ImGui::RadioButton("MUL", &mode, 1)) params.addSymmetry = false;
-		ImGui::SliderInt("Damier", &params.checkerboard, 0, 24);
-		ImGui::SliderInt("Pas du damier", &params.checkerboardNbSteps, 1, 8);
+		sliderInt("Damier", params.checkerboard, kDefaults.params.checkerboard, 0, 24);
+		sliderInt("Pas du damier", params.checkerboardNbSteps, kDefaults.params.checkerboardNbSteps, 1, 8);
 	}
 
 	// ---------------- Blender ----------------
 	if (ImGui::CollapsingHeader("Blender")) {
-		ImGui::DragFloat3("U##blender", &params.blenderU.x, 0.01f, -12.0f, 12.0f);
-		ImGui::DragFloat3("O##blender", &params.blenderO.x, 0.01f, -12.0f, 12.0f);
+		drag3("U##blender", params.blenderU, kDefaults.params.blenderU, 0.01f, -12.0f, 12.0f);
+		drag3("O##blender", params.blenderO, kDefaults.params.blenderO, 0.01f, -12.0f, 12.0f);
 	}
 
 	// ---------------- Déformation ----------------
 	if (ImGui::CollapsingHeader("Déformation")) {
 		ImGui::TextDisabled("Vagues le long des normales (Norm, n)");
-		ImGui::DragFloat3("Norm", &params.normVal.x, 0.1f, -40.0f, 40.0f);
-		ImGui::DragFloat3("n", &params.normCoeff.x, 0.01f, -2.0f, 2.0f);
+		drag3("Norm", params.normVal, kDefaults.params.normVal, 0.1f, -40.0f, 40.0f);
+		drag3("n", params.normCoeff, kDefaults.params.normCoeff, 0.01f, -2.0f, 2.0f);
 		ImGui::Spacing();
 		if (equationInput("Équation##deform", params.textInputSymR, EquationField::Deformation, info.equationErrors)) {
 			actions.rebuildShader = true;
 			actions.clearDeformCode = true;
 		}
-		ImGui::SliderFloat("Échelle##deform", &params.scaleNorm, -24.0f, 24.0f);
+		slider("Échelle##deform", params.scaleNorm, kDefaults.params.scaleNorm, -24.0f, 24.0f);
 		actions.rebuildShader |= equationInput("Alpha normale", params.textInputNormalAlpha, EquationField::NormalAlpha, info.equationErrors);
 		actions.rebuildShader |= equationInput("Beta normale", params.textInputNormalBeta, EquationField::NormalBeta, info.equationErrors);
 		if (ImGui::Button("Éditer la déformation...")) actions.openDeformEditor = true;
@@ -208,30 +307,23 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 
 	// ---------------- Domaine et résolution ----------------
 	if (!implicit && ImGui::CollapsingHeader("Domaine", ImGuiTreeNodeFlags_DefaultOpen)) {
-		ImGui::SliderFloat("u", &params.u, 0.01f, 4.0f * glm::pi<float>());
-		ImGui::SameLine();
-		if (ImGui::SmallButton("-##u")) params.u -= 0.01f;
-		ImGui::SameLine();
-		if (ImGui::SmallButton("+##u")) params.u += 0.01f;
-		ImGui::SliderFloat("v", &params.v, 0.01f, 4.0f * glm::pi<float>());
-		ImGui::SameLine();
-		if (ImGui::SmallButton("-##v")) params.v -= 0.01f;
-		ImGui::SameLine();
-		if (ImGui::SmallButton("+##v")) params.v += 0.01f;
+		const SurfaceParams fromForm = formDefaults(info, params);
+		domainSlider("u", params.u, fromForm.u);
+		domainSlider("v", params.v, fromForm.v);
 		ImGui::Checkbox("u d'un seul signe", &params.uOneSign);
 		ImGui::SameLine();
 		ImGui::Checkbox("v d'un seul signe", &params.vOneSign);
 		// La résolution d'un maillage importé est celle de sa grille.
 		ImGui::BeginDisabled(!info.importedName.empty());
-		ImGui::SliderInt("Pas u", &params.stepsU, 2, 1024);
-		ImGui::SliderInt("Pas v", &params.stepsV, 2, 1024);
+		sliderInt("Pas u", params.stepsU, fromForm.stepsU, 2, 1024);
+		sliderInt("Pas v", params.stepsV, fromForm.stepsV, 2, 1024);
 		ImGui::EndDisabled();
 	}
 
 	// ---------------- Variables A..M ----------------
 	if (ImGui::CollapsingHeader("Variables A-M")) {
 		for (int k = 0; k < 13; ++k)
-			ImGui::DragFloat(kVarLabels[k], &params.vars[k], 0.01f);
+			drag(kVarLabels[k], params.vars[k], kDefaults.params.vars[k], 0.01f);
 	}
 
 	// ---------------- Couleur ----------------
@@ -255,8 +347,8 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		}
 		if (ImGui::Button("Éditer le shader...")) actions.openShaderEditor = true;
 
-		ImGui::ColorEdit3("Maillage", &shading.meshBg.x);
-		ImGui::ColorEdit3("Lignes", &shading.meshFg.x);
+		color3("Maillage", shading.meshBg, kDefaults.shading.meshBg);
+		color3("Lignes", shading.meshFg, kDefaults.shading.meshFg);
 		ImGui::Checkbox("Inverser", &shading.invcol);
 		ImGui::SameLine();
 		ImGui::Checkbox("opt1", &shading.opt1);
@@ -264,23 +356,23 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::Checkbox("opt2", &shading.opt2);
 		ImGui::SameLine();
 		ImGui::Checkbox("opt3", &shading.opt3);
-		ImGui::SliderFloat("Contraste", &shading.colorContrast, 0.0f, 4.0f);
-		ImGui::SliderFloat("Teinte", &shading.colorRotation, 0.0f, 360.0f, "%.0f°");
-		ImGui::DragFloat("P", &shading.P, 0.25f);
-		ImGui::DragFloat("Q", &shading.Q, 0.25f);
-		ImGui::DragFloat("S", &shading.S, 0.05f);
-		ImGui::DragFloat("T", &shading.T, 0.05f);
-		ImGui::DragFloat("U", &shading.U, 0.01f);
+		slider("Contraste", shading.colorContrast, kDefaults.shading.colorContrast, 0.0f, 4.0f);
+		slider("Teinte", shading.colorRotation, kDefaults.shading.colorRotation, 0.0f, 360.0f, "%.0f°");
+		drag("P", shading.P, kDefaults.shading.P, 0.25f);
+		drag("Q", shading.Q, kDefaults.shading.Q, 0.25f);
+		drag("S", shading.S, kDefaults.shading.S, 0.05f);
+		drag("T", shading.T, kDefaults.shading.T, 0.05f);
+		drag("U", shading.U, kDefaults.shading.U, 0.01f);
 	}
 
 	// ---------------- Lumière ----------------
 	if (ImGui::CollapsingHeader("Lumière")) {
 		ImGui::Checkbox("Lampe", &shading.islight);
-		ImGui::DragFloat3("Position##lamp", &shading.lampPosition.x, 0.1f);
-		ImGui::DragFloat("Intensité", &shading.lampIntensity, 0.5f, 0.0f, 1000.0f);
-		ImGui::DragFloat("Rayon", &shading.lampRadius, 0.5f, 0.0f, 1000.0f);
-		ImGui::DragFloat("Spéculaire", &shading.lampSpecularIntensity, 0.05f, 0.0f, 50.0f);
-		ImGui::DragFloat("Brillance", &shading.lampSpecularPower, 0.05f, 0.0f, 256.0f);
+		drag3("Position##lamp", shading.lampPosition, kDefaults.shading.lampPosition, 0.1f);
+		drag("Intensité", shading.lampIntensity, kDefaults.shading.lampIntensity, 0.5f, 0.0f, 1000.0f);
+		drag("Rayon", shading.lampRadius, kDefaults.shading.lampRadius, 0.5f, 0.0f, 1000.0f);
+		drag("Spéculaire", shading.lampSpecularIntensity, kDefaults.shading.lampSpecularIntensity, 0.05f, 0.0f, 50.0f);
+		drag("Brillance", shading.lampSpecularPower, kDefaults.shading.lampSpecularPower, 0.05f, 0.0f, 256.0f);
 	}
 
 	// ---------------- Temps et affichage ----------------
@@ -290,18 +382,18 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		if (ImGui::Button("t = 0")) view.t = 0.0f;
 		ImGui::SameLine();
 		ImGui::Text("t = %.2f", view.t);
-		ImGui::SliderFloat("Vitesse", &view.timeSpeed, 0.0f, 5.0f);
+		slider("Vitesse", view.timeSpeed, kDefaults.view.timeSpeed, 0.0f, 5.0f);
 		static const char* kRotations[] = {"Aucune", "Alpha", "Beta", "Alpha + Beta"};
 		int rotation = int(view.rotateType);
 		if (ImGui::Combo("Rotation auto", &rotation, kRotations, IM_ARRAYSIZE(kRotations))) view.rotateType = AutoRotate(rotation);
-		ImGui::SliderFloat("Vitesse de rotation", &view.rotateSpeed, -0.05f, 0.05f, "%.4f");
+		slider("Vitesse de rotation", view.rotateSpeed, kDefaults.view.rotateSpeed, -0.05f, 0.05f, "%.4f");
 		if (ImGui::Button(info.travelling ? "Arrêter le travelling (C)" : "Travelling (C)")) actions.toggleTravelling = true;
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Caméra en spirale automatique autour de la surface.");
 		ImGui::SameLine();
 		if (ImGui::Button(info.walking ? "Quitter la marche (W)" : "Mode marche (W)")) actions.toggleWalk = true;
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Parcourir la surface en vue subjective (Maj+W : pilote automatique).");
 		ImGui::Checkbox("Fil de fer", &view.wireframe);
-		ImGui::ColorEdit3("Fond", &view.background.x);
+		color3("Fond", view.background, kDefaults.view.background);
 		if (ImGui::Button("Recadrer la caméra")) actions.resetCamera = true;
 	}
 
@@ -316,7 +408,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::Checkbox("Plan XZ", &h.planeXZ);
 		ImGui::SameLine();
 		ImGui::Checkbox("Plan YZ", &h.planeYZ);
-		ImGui::SliderInt("Taille", &h.gridSize, 1, 24);
+		sliderInt("Taille", h.gridSize, kDefaults.view.helpers.gridSize, 1, 24);
 	}
 
 	// ---------------- Divers ----------------
@@ -333,7 +425,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 			if (ImGui::Button("Annuler")) ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 		}
-		ImGui::DragFloat3("Premier point", &view.firstPoint.x, 0.5f, -24.0f, 24.0f);
+		drag3("Premier point", view.firstPoint, kDefaults.view.firstPoint, 0.5f, -24.0f, 24.0f);
 		if (ImGui::IsItemHovered()) ImGui::SetTooltip("Point de départ des coordonnées sphériques et cylindriques (glo.firstPoint).");
 	}
 
@@ -349,9 +441,9 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::SameLine();
 		if (ImGui::RadioButton("Plein cadre", &framing, 1)) video.fullFrame = true;
 		if (video.fullFrame) {
-			ImGui::SliderInt("Résolution x", &video.fullScale, 1, 2);
+			sliderInt("Résolution x", video.fullScale, kDefaults.video.fullScale, 1, 2);
 		} else {
-			ImGui::SliderFloat("Taille du cadre", &video.boxRange, 0.1f, 2.375f);
+			slider("Taille du cadre", video.boxRange, kDefaults.video.boxRange, 0.1f, 2.375f);
 			ImGui::InputInt("Côté (px)", &video.squareSize, 120, 360);
 			video.squareSize = std::clamp(video.squareSize, 240, 4320);
 			ImGui::Checkbox("Montrer le cadre", &video.showBox);

@@ -145,6 +145,15 @@ ctest --test-dir build --output-on-failure
   (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
   les images envoyées (vérifié avec ffprobe).
 
+L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces six
+suites à chaque push, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
+`gpu_export` y tournent avec le rendu logiciel de Mesa (llvmpipe) dans un serveur X virtuel.
+Pour reproduire ces conditions en local :
+
+```bash
+LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build --output-on-failure
+```
+
 ## Données reprises de la version web
 
 `tools/extract_web_data.mjs` (Node) extrait de `../js` la bibliothèque GLSL (`shaders/utils.glsl`), le catalogue

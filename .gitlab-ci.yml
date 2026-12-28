@@ -1,0 +1,50 @@
+# Intégration continue : compilation de surface-cpp et tests ctest à chaque push.
+#
+# Les six suites tournent, y compris forms_compile et gpu_export qui demandent un
+# contexte OpenGL 4.6 core : le runner n'a pas de GPU, on utilise donc le rendu
+# logiciel de Mesa (llvmpipe, qui offre OpenGL 4.6) dans un serveur X
+# virtuel (xvfb-run). ffmpeg fournit aussi ffprobe pour le test vidéo de gpu_export.
+# L'image suit la version d'Ubuntu de développement (26.04, Mesa 26).
+
+stages:
+  - test
+
+surface-cpp:
+  stage: test
+  image: ubuntu:26.04
+  variables:
+    DEBIAN_FRONTEND: noninteractive
+    # Rendu logiciel imposé : pas de pilote matériel sur le runner
+    LIBGL_ALWAYS_SOFTWARE: "1"
+    # Sources téléchargées par FetchContent (ImGui, nlohmann/json, ImGuiColorTextEdit),
+    # hors du dossier de compilation pour pouvoir les garder en cache
+    FETCHCONTENT_BASE_DIR: $CI_PROJECT_DIR/.cache/fetchcontent
+  cache:
+    # Nouvelle clé dès que CMakeLists.txt change (par exemple une nouvelle version d'ImGui)
+    key:
+      files:
+        - surface-cpp/CMakeLists.txt
+    paths:
+      - .cache/fetchcontent
+  before_script:
+    - apt-get update -qq
+    - >
+      apt-get install -y -qq --no-install-recommends
+      build-essential cmake pkgconf git ca-certificates
+      libglfw3-dev libglm-dev libepoxy-dev
+      xvfb xauth mesa-utils libgl1-mesa-dri libglx-mesa0
+      ffmpeg
+  script:
+    - cmake -S surface-cpp -B build -DFETCHCONTENT_BASE_DIR="$FETCHCONTENT_BASE_DIR"
+    - cmake --build build -j "$(nproc)"
+    # Écran 24 bits : celui de xvfb-run par défaut (8 bits) n'offre pas de visuel GLX utilisable.
+    # glxinfo affiche d'abord le pilote réellement utilisé (llvmpipe attendu), pour le journal.
+    - xvfb-run -a -s "-screen 0 1280x1024x24" glxinfo -B
+    - xvfb-run -a -s "-screen 0 1280x1024x24" ctest --test-dir build --output-on-failure --output-junit "$CI_PROJECT_DIR/ctest-junit.xml"
+  artifacts:
+    when: always
+    reports:
+      junit: ctest-junit.xml
+    paths:
+      - build/Testing/Temporary/LastTest.log
+    expire_in: 1 week

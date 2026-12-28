@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Extrait de la version web (../js) les données reprises telles quelles par le portage C++ :
-//   - src/core/TranspilerRules.inc  : la cascade de regex `glo.regs` (js/glo.js)
 //   - shaders/utils.glsl            : la bibliothèque GLSL de getUtilityFunctionsGLSL (js/GPUShaderMesh.js)
 //   - data/forms.json               : le catalogue des surfaces `formsToselect` (js/forms.js)
-//   - tests/transpiler_cases.json   : sorties du transpileur JS original, référence des tests C++
+//   - tests/transpiler_cases.json   : sorties du transpileur JS original (glo.regs), référence de l'analyseur C++
 //   - data/fragment_shaders.json    : les shaders de couleur `fragmentShaders` (js/shaders-frags.js)
 //   - data/normal_shaders.json      : les shaders de déformation `normalShaders`
 //   - data/geometry_shaders.json    : les maillages GLSL `geometryShaders`
@@ -44,29 +43,12 @@ function extractBlock(src, header) {
 }
 
 // ---------------------------------------------------------------- glo.regs
+// La cascade de regex du transpileur web ne sert plus qu'à produire les cas de référence
+// (tests/transpiler_cases.json) ; le portage C++ a son propre analyseur (src/core/ExpressionParser.cpp).
 const gloSrc = read('js/glo.js');
 const regsStart = gloSrc.indexOf('regs: [');
 const regsEnd = gloSrc.indexOf('\n\t],', regsStart);
 const regs = vm.runInNewContext('[' + gloSrc.slice(regsStart + 'regs: ['.length, regsEnd) + ']');
-
-for (const r of regs) {
-	if (r.exp.flags !== 'g') throw new Error(`drapeaux inattendus : /${r.exp.source}/${r.exp.flags}`);
-	if (typeof r.upd !== 'string') throw new Error(`remplacement non textuel pour /${r.exp.source}/`);
-}
-
-const delim = 'RE';
-const rulesInc = [
-	'// Généré par tools/extract_web_data.mjs depuis js/glo.js (glo.regs) — ne pas éditer à la main.',
-	'// Motifs en syntaxe JavaScript, interprétés par PCRE2 (même sémantique, lookbehind compris).',
-	...regs.map((r) => {
-		for (const s of [r.exp.source, r.upd]) {
-			if (s.includes(`)${delim}"`)) throw new Error('délimiteur de chaîne brute présent dans une règle');
-		}
-		return `{R"${delim}(${r.exp.source})${delim}", R"${delim}(${r.upd})${delim}"},`;
-	}),
-	'',
-].join('\n');
-write('src/core/TranspilerRules.inc', rulesInc);
 
 // ---------------------------------------------------------------- bibliothèque GLSL
 const meshSrc = read('js/GPUShaderMesh.js');
@@ -150,4 +132,4 @@ for (const file of examples) {
 }
 write('data/examples/manifest.json', JSON.stringify(examples) + '\n');
 
-console.log(`${regs.length} règles, ${formsCtx.__forms.length} formes, ${cases.length} cas de test`);
+console.log(`${formsCtx.__forms.length} formes, ${cases.length} cas de test`);

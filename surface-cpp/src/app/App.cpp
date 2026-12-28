@@ -558,7 +558,7 @@ void App::drawInterface(bool recording) {
 	// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
 	ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 
-	PanelInfo info{forms_, currentForm_, surface_->error(), surface_->positionCode(), shaders_,
+	PanelInfo info{forms_, currentForm_, surface_->error(), surface_->equationErrors(), surface_->positionCode(), shaders_,
 		surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
 		surface_->positionOverride().has_value(), importedName_, travelling_.active, walking_,
 		recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};

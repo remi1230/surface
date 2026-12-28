@@ -10,14 +10,13 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 # ------------------------------------------------------------------
-# Dépendances système (apt) : libglfw3-dev libglm-dev libepoxy-dev libpcre2-dev
+# Dépendances système (apt) : libglfw3-dev libglm-dev libepoxy-dev
 # ------------------------------------------------------------------
 find_package(glfw3 3.3 REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(OpenGL REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(EPOXY REQUIRED IMPORTED_TARGET epoxy)
-pkg_check_modules(PCRE2 REQUIRED IMPORTED_TARGET libpcre2-8)
 
 # ------------------------------------------------------------------
 # Dear ImGui (branche docking), téléchargé une fois par CMake
@@ -69,7 +68,7 @@ target_link_libraries(textedit PUBLIC imgui)
 # Cœur sans OpenGL (transpileur, formes, génération GLSL), partagé avec les tests
 # ------------------------------------------------------------------
 add_library(surface_core STATIC
-	src/core/Transpiler.cpp
+	src/core/ExpressionParser.cpp
 	src/core/Forms.cpp
 	src/core/PositionGLSL.cpp
 	src/core/FragmentGLSL.cpp
@@ -82,7 +81,7 @@ add_library(surface_core STATIC
 	src/core/Walk.cpp
 )
 target_include_directories(surface_core PUBLIC src)
-target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json PkgConfig::PCRE2)
+target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json)
 target_compile_options(surface_core PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # ------------------------------------------------------------------
@@ -115,10 +114,10 @@ target_compile_options(surface PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # Tests : ctest --test-dir build
 # ------------------------------------------------------------------
 enable_testing()
-add_executable(test_transpiler tests/test_transpiler.cpp)
-target_link_libraries(test_transpiler PRIVATE surface_core)
-target_compile_definitions(test_transpiler PRIVATE SURFACE_TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
-add_test(NAME transpiler COMMAND test_transpiler)
+add_executable(test_expression_parser tests/test_expression_parser.cpp)
+target_link_libraries(test_expression_parser PRIVATE surface_core)
+target_compile_definitions(test_expression_parser PRIVATE SURFACE_TESTS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests")
+add_test(NAME expression_parser COMMAND test_expression_parser)
 
 add_executable(test_forms_compile
 	tests/test_forms_compile.cpp

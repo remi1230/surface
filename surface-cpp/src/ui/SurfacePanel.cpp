@@ -24,6 +24,29 @@ EquationLabels equationLabels(CoordsType type) {
 	}
 }
 
+/// Champ d'équation : les caractères fautifs sont soulignés en rouge et le message s'affiche dessous.
+bool equationInput(const char* label, std::string& text, EquationField field, const std::vector<EquationError>& errors) {
+	const float width = ImGui::CalcItemWidth();
+	const bool changed = ImGui::InputText(label, &text);
+	for (const EquationError& e : errors) {
+		if (e.field != field) continue;
+		const ImVec2 frame = ImGui::GetItemRectMin();
+		const float padX = ImGui::GetStyle().FramePadding.x;
+		const float right = frame.x + width - padX;
+		const float y = frame.y + ImGui::GetFrameHeight() - 3.0f;
+		auto xAt = [&](size_t byte) { return frame.x + padX + ImGui::CalcTextSize(text.c_str(), text.c_str() + byte).x; };
+		const size_t from = utf8ByteOffset(text, e.error.column);
+		const size_t to = utf8ByteOffset(text, e.error.column + e.error.length);
+		const float x0 = std::min(xAt(from), right - 4.0f);
+		const float x1 = from >= text.size() ? x0 + ImGui::CalcTextSize("m").x : std::max(xAt(to), x0 + 3.0f);   // « à la fin »
+		ImGui::GetWindowDrawList()->AddLine(ImVec2(x0, y), ImVec2(std::min(x1, right), y), IM_COL32(255, 90, 90, 255), 2.0f);
+		ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 110, 255));
+		ImGui::TextWrapped("position %d : %s", e.error.column + 1, e.error.message.c_str());
+		ImGui::PopStyleColor();
+	}
+	return changed;
+}
+
 } // namespace
 
 PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, ViewState& view,
@@ -69,16 +92,16 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	if (ImGui::CollapsingHeader("Équations", ImGuiTreeNodeFlags_DefaultOpen)) {
 		const EquationLabels labels = equationLabels(params.coordsType);
 		// Recompilation à chaque frappe : un shader invalide garde l'ancien affichage.
-		actions.rebuildShader |= ImGui::InputText(labels.x, &params.textInputX);
-		actions.rebuildShader |= ImGui::InputText(labels.y, &params.textInputY);
-		actions.rebuildShader |= ImGui::InputText(labels.z, &params.textInputZ);
+		actions.rebuildShader |= equationInput(labels.x, params.textInputX, EquationField::X, info.equationErrors);
+		actions.rebuildShader |= equationInput(labels.y, params.textInputY, EquationField::Y, info.equationErrors);
+		actions.rebuildShader |= equationInput(labels.z, params.textInputZ, EquationField::Z, info.equationErrors);
 		ImGui::Spacing();
-		actions.rebuildShader |= ImGui::InputText("Alpha (rot. Z)", &params.textInputAlpha);
-		actions.rebuildShader |= ImGui::InputText("Beta (rot. Y)", &params.textInputBeta);
-		actions.rebuildShader |= ImGui::InputText("Theta (rot. X)", &params.textInputTheta);
+		actions.rebuildShader |= equationInput("Alpha (rot. Z)", params.textInputAlpha, EquationField::Alpha, info.equationErrors);
+		actions.rebuildShader |= equationInput("Beta (rot. Y)", params.textInputBeta, EquationField::Beta, info.equationErrors);
+		actions.rebuildShader |= equationInput("Theta (rot. X)", params.textInputTheta, EquationField::Theta, info.equationErrors);
 		ImGui::Spacing();
-		actions.rebuildShader |= ImGui::InputText("Macro X", &params.textInputEvalX);
-		actions.rebuildShader |= ImGui::InputText("Macro Y", &params.textInputEvalY);
+		actions.rebuildShader |= equationInput("Macro X", params.textInputEvalX, EquationField::MacroX, info.equationErrors);
+		actions.rebuildShader |= equationInput("Macro Y", params.textInputEvalY, EquationField::MacroY, info.equationErrors);
 
 		if (ImGui::Button("Éditeur de maillage...")) actions.openGeometryEditor = true;
 		if (info.geometryActive) {
@@ -88,7 +111,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 			if (ImGui::SmallButton("Revenir aux équations")) actions.useEquations = true;
 		}
 
-		if (!info.shaderError.empty()) {
+		if (!info.shaderError.empty() && info.equationErrors.empty()) {   // sinon, chaque erreur est sous son champ
 			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 110, 255));
 			ImGui::TextWrapped("%s", info.shaderError.c_str());
 			ImGui::PopStyleColor();
@@ -147,13 +170,13 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::DragFloat3("Norm", &params.normVal.x, 0.1f, -40.0f, 40.0f);
 		ImGui::DragFloat3("n", &params.normCoeff.x, 0.01f, -2.0f, 2.0f);
 		ImGui::Spacing();
-		if (ImGui::InputText("Équation##deform", &params.textInputSymR)) {
+		if (equationInput("Équation##deform", params.textInputSymR, EquationField::Deformation, info.equationErrors)) {
 			actions.rebuildShader = true;
 			actions.clearDeformCode = true;
 		}
 		ImGui::SliderFloat("Échelle##deform", &params.scaleNorm, -24.0f, 24.0f);
-		actions.rebuildShader |= ImGui::InputText("Alpha normale", &params.textInputNormalAlpha);
-		actions.rebuildShader |= ImGui::InputText("Beta normale", &params.textInputNormalBeta);
+		actions.rebuildShader |= equationInput("Alpha normale", params.textInputNormalAlpha, EquationField::NormalAlpha, info.equationErrors);
+		actions.rebuildShader |= equationInput("Beta normale", params.textInputNormalBeta, EquationField::NormalBeta, info.equationErrors);
 		if (ImGui::Button("Éditer la déformation...")) actions.openDeformEditor = true;
 		if (info.deformCodeActive) {
 			ImGui::SameLine();

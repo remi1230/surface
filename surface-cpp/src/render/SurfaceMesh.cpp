@@ -135,15 +135,27 @@ void SurfaceMesh::clearImportedMesh(const SurfaceParams& params) {
 
 bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	// Code de l'éditeur de maillage (_positionEditorCode) ou équations du système de coordonnées.
-	positionCode_ = positionOverride_ ? *positionOverride_ : buildPositionGLSL(params);
+	std::vector<EquationError> equationErrors;
+	positionCode_ = positionOverride_ ? *positionOverride_ : buildPositionGLSL(params, &equationErrors);
 	std::string vertexSrc = vertexTemplate_;
 	replaceFirst(vertexSrc, "//@POSITION_CODE@", positionOverride_
 		? "#line " + std::to_string(positionLine_) + " 2\n" + *positionOverride_ + "\n#line 100000 0\n"
 		: positionCode_);
-	replaceFirst(vertexSrc, "//@NORMAL_ROTATION@", buildNormalRotationGLSL(params));
+	replaceFirst(vertexSrc, "//@NORMAL_ROTATION@", buildNormalRotationGLSL(params, &equationErrors));
 	if (imported_) replaceFirst(vertexSrc, "#version 460 core\n", "#version 460 core\n#define IMPORTED_MESH\n");
 	replaceFirst(vertexSrc, "//@DEFORMATION_CODE@",
-		buildDeformationGLSL(params, deformCode_ ? &*deformCode_ : nullptr, deformLine_));
+		buildDeformationGLSL(params, deformCode_ ? &*deformCode_ : nullptr, deformLine_, &equationErrors));
+
+	// Une équation mal écrite n'est pas compilée : l'ancien affichage reste, l'erreur est située dans son champ.
+	equationErrors_ = std::move(equationErrors);
+	if (!equationErrors_.empty()) {
+		fragmentErrors_.clear();
+		deformErrors_.clear();
+		positionErrors_.clear();
+		error_.clear();
+		for (const EquationError& e : equationErrors_) error_ += (error_.empty() ? "" : "\n") + describeEquationError(e);
+		return false;
+	}
 
 	// Comme createFragmentShader : l'équation n'est exposée au code couleur que s'il
 	// l'utilise, avec repli sur des accesseurs neutres si elle ne compile pas dans cet étage.

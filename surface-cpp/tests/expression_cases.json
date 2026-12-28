@@ -1,0 +1,812 @@
+{
+	"_comment": [
+		"Cas du nouvel analyseur, en plus de transpiler_cases.json (sorties du transpileur web).",
+		"scenes : équations de scènes enregistrées, même GLSL que le web.",
+		"differences : entrées de transpiler_cases.json ou des scènes dont la sortie diffère volontairement du web (glsl), avec la sortie web (web) et la raison.",
+		"fixes : notations que le web traduisait mal (web) et leur traduction (glsl).",
+		"errors : expressions refusées, avec la colonne (en caractères, depuis 0), la longueur soulignée et le message.",
+		"contexts : variables selon le champ (position, rotation, deformation, normal).",
+		"macros : macros X et Y."
+	],
+	"scenes": [
+		{
+			"input": "(1+ 0.5vc(0.5u+t))cu",
+			"glsl": "(1.0+0.5*v*c(0.5*u+t))*cos(u)"
+		},
+		{
+			"input": "(1+ 0.5vc(0.5u+t))su",
+			"glsl": "(1.0+0.5*v*c(0.5*u+t))*sin(u)"
+		},
+		{
+			"input": "(cv + e)(cu)***(1+2cat)",
+			"glsl": "(cos(v)+2.71828182845905)*cpow(cos(u),1.0+2.0*(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "(cv + e)(cu)***(1+cat)",
+			"glsl": "(cos(v)+2.71828182845905)*cpow(cos(u),1.0+(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "(cv + e)(su)***(1+2cat)",
+			"glsl": "(cos(v)+2.71828182845905)*cpow(sin(u),1.0+2.0*(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "(cv + e)(su)***(1+cat)",
+			"glsl": "(cos(v)+2.71828182845905)*cpow(sin(u),1.0+(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "(e + cXusv - sXus2v)cu",
+			"glsl": "(2.71828182845905+c(u)*u*sin(v)-s(u)*u*sin(2.0*v))*cos(u)"
+		},
+		{
+			"input": "(e + cXusv - sXus2v)su",
+			"glsl": "(2.71828182845905+c(u)*u*sin(v)-s(u)*u*sin(2.0*v))*sin(u)"
+		},
+		{
+			"input": "(sXusv + cXus2v)",
+			"glsl": "(s(u)*u*sin(v)+c(u)*u*sin(2.0*v))"
+		},
+		{
+			"input": "(sv)***(1+2cat)cat",
+			"glsl": "cpow(sin(v),1.0+2.0*(0.49999*cos(t)+0.5))*(0.49999*cos(t)+0.5)"
+		},
+		{
+			"input": "(sv)***(1+cat)",
+			"glsl": "cpow(sin(v),1.0+(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "-.225+.25abs(c(64m+t)c(8b+t))",
+			"glsl": "-.225+.25*abs(c(64.0*m()+t)*c(8.0*b()+t))"
+		},
+		{
+			"input": "-.25b(2pib+2N, t)",
+			"glsl": "-.25*b(2.0*3.14159265358979*b()+2.0*N,t)"
+		},
+		{
+			"input": "-.375o(Zmin(Zo(c.125t),.5b(s.125t)))",
+			"glsl": "-.375*o(1.61803398874989*min(1.61803398874989*o(cos(.125*t)),.5*b(sin(.125*t))))"
+		},
+		{
+			"input": "-2vh(c(u16+2t),s(16v-2t))",
+			"glsl": "-2.0*v*h(c(u*16.0+2.0*t),s(16.0*v-2.0*t))"
+		},
+		{
+			"input": "-o((o(o(o(eca.125t)))))",
+			"glsl": "-o((o(o(o(2.71828182845905*(0.49999*cos(.125*t)+0.5))))))"
+		},
+		{
+			"input": "-o(m(o(m(o(eca.125t)))))",
+			"glsl": "-o(m(o(m(o(2.71828182845905*(0.49999*cos(.125*t)+0.5))))))"
+		},
+		{
+			"input": ".0625c(64xNyNzN+t)",
+			"glsl": ".0625*c(64.0*xN*yN*zN+t)"
+		},
+		{
+			"input": ".1",
+			"glsl": ".1"
+		},
+		{
+			"input": ".125s(u)c(v)",
+			"glsl": ".125*s(u)*c(v)"
+		},
+		{
+			"input": ".1333fract(abs(5o(Q, 24b(1, .25t))))",
+			"glsl": ".1333*fract(abs(5.0*o(1.41421356237310,24.0*b(1.0,.25*t))))"
+		},
+		{
+			"input": ".1333fract(abs(5o(Q, 24m(1, .25t))))",
+			"glsl": ".1333*fract(abs(5.0*o(1.41421356237310,24.0*m(1.0,.25*t))))"
+		},
+		{
+			"input": ".16667fract(abs(8o(Q, 24m(1, t))))",
+			"glsl": ".16667*fract(abs(8.0*o(1.41421356237310,24.0*m(1.0,t))))"
+		},
+		{
+			"input": ".25o(2o(2o(Zm(.5b(1,.25t), o(o)))))",
+			"glsl": ".25*o(2.0*o(2.0*o(1.61803398874989*m(.5*b(1.0,.25*t),o(o())))))"
+		},
+		{
+			"input": ".2fract(abs(8o(Q, 24m(1, t))))",
+			"glsl": ".2*fract(abs(8.0*o(1.41421356237310,24.0*m(1.0,t))))"
+		},
+		{
+			"input": ".4(-.225+.25abs(c(24o+t)s(72m+t)))",
+			"glsl": ".4*(-.225+.25*abs(c(24.0*o()+t)*s(72.0*m()+t)))"
+		},
+		{
+			"input": ".41667o(o(.667, t))",
+			"glsl": ".41667*o(o(.667,t))"
+		},
+		{
+			"input": ".4167fract(abs(o(Q, t)))",
+			"glsl": ".4167*fract(abs(o(1.41421356237310,t)))"
+		},
+		{
+			"input": ".5(cu + 10)sv",
+			"glsl": ".5*(cos(u)+10.0)*sin(v)"
+		},
+		{
+			"input": ".57m(16m(ZN)+4o(ZN), t)",
+			"glsl": ".57*m(16.0*m(1.61803398874989*N)+4.0*o(1.61803398874989*N),t)"
+		},
+		{
+			"input": ".5m(ec.125to+o(3c.125t),.5t)",
+			"glsl": ".5*m(2.71828182845905*cos(.125*t)*o()+o(3.0*cos(.125*t)),.5*t)"
+		},
+		{
+			"input": ".5vs(0.5u+t)",
+			"glsl": ".5*v*s(0.5*u+t)"
+		},
+		{
+			"input": ".5ù",
+			"glsl": ".5*3.0*m(.5)*cos(t)"
+		},
+		{
+			"input": "0.707cv0",
+			"glsl": "0.707*cos(v)*0.0"
+		},
+		{
+			"input": "0cto(.25)4",
+			"glsl": "0.0*cos(t)*o(.25)*4.0"
+		},
+		{
+			"input": "1+ca.25t",
+			"glsl": "1.0+(0.49999*cos(.25*t)+0.5)"
+		},
+		{
+			"input": "24cpow(m(o(s.125t)c.125t+2c.125t), 2-.25ca(.125t))",
+			"glsl": "24.0*cpow(m(o(sin(.125*t))*cos(.125*t)+2.0*cos(.125*t)),2.0-.25*ca(.125*t))"
+		},
+		{
+			"input": "2mc4t",
+			"glsl": "2.0*m()*cos(4.0*t)"
+		},
+		{
+			"input": "2ms4t",
+			"glsl": "2.0*m()*sin(4.0*t)"
+		},
+		{
+			"input": "2oc4t",
+			"glsl": "2.0*o()*cos(4.0*t)"
+		},
+		{
+			"input": "2os4t",
+			"glsl": "2.0*o()*sin(4.0*t)"
+		},
+		{
+			"input": "2picv²su²c.25t",
+			"glsl": "2.0*3.14159265358979*pow(cos(v), 2.0)*pow(sin(u), 2.0)*cos(.25*t)"
+		},
+		{
+			"input": "2s(u)c(v)",
+			"glsl": "2.0*s(u)*c(v)"
+		},
+		{
+			"input": "2s(v)",
+			"glsl": "2.0*s(v)"
+		},
+		{
+			"input": "2v",
+			"glsl": "2.0*v"
+		},
+		{
+			"input": "3c0.125t",
+			"glsl": "3.0*cos(0.125*t)"
+		},
+		{
+			"input": "4m(.5)c.5t",
+			"glsl": "4.0*m(.5)*cos(.5*t)"
+		},
+		{
+			"input": "4m(.5)ct",
+			"glsl": "4.0*m(.5)*cos(t)"
+		},
+		{
+			"input": "Y(cucv)***X",
+			"glsl": "(v)*cpow(cos(u)*cos(v),u)"
+		},
+		{
+			"input": "Y(sucv)***X",
+			"glsl": "(v)*cpow(sin(u)*cos(v),u)"
+		},
+		{
+			"input": "Y(sv)***X",
+			"glsl": "(v)*cpow(sin(v),u)"
+		},
+		{
+			"input": "Zm(o(8N), .5t)",
+			"glsl": "1.61803398874989*m(o(8.0*N),.5*t)"
+		},
+		{
+			"input": "c(-h(u,v)+t)",
+			"glsl": "c(-h(u,v)+t)"
+		},
+		{
+			"input": "c(exp(h(c(8u+t),s(8v+t))))/6",
+			"glsl": "c(exp(h(c(8.0*u+t),s(8.0*v+t))))/6.0"
+		},
+		{
+			"input": "c.5vv",
+			"glsl": "cos(.5*v)*v"
+		},
+		{
+			"input": "c2v+v8",
+			"glsl": "cos(2.0*v)+v*8.0"
+		},
+		{
+			"input": "ca.25t",
+			"glsl": "(0.49999*cos(.25*t)+0.5)"
+		},
+		{
+			"input": "cvsu",
+			"glsl": "cos(v)*sin(u)"
+		},
+		{
+			"input": "ec(u)c(v)",
+			"glsl": "2.71828182845905*c(u)*c(v)"
+		},
+		{
+			"input": "fract(abs(o(1,t)))",
+			"glsl": "fract(abs(o(1.0,t)))"
+		},
+		{
+			"input": "fract(abs(q(o, m, b(8,t))))",
+			"glsl": "fract(abs(q(o(),m(),b(8.0,t))))"
+		},
+		{
+			"input": "fract(q(b(.0, .25t), 8m(8+12N, t), o(1N, .25t)))",
+			"glsl": "fract(q(b(.0,.25*t),8.0*m(8.0+12.0*N,t),o(1.0*N,.25*t)))"
+		},
+		{
+			"input": "m(.42o(m(.5), .5t), .5t)",
+			"glsl": "m(.42*o(m(.5),.5*t),.5*t)"
+		},
+		{
+			"input": "m(4c.125to+.5o(3c.125t),.5t)",
+			"glsl": "m(4.0*cos(.125*t)*o()+.5*o(3.0*cos(.125*t)),.5*t)"
+		},
+		{
+			"input": "m(4c.125to+o(3c.125t),t)",
+			"glsl": "m(4.0*cos(.125*t)*o()+o(3.0*cos(.125*t)),t)"
+		},
+		{
+			"input": "m(h(o(c.125t,m(s.125t)),a,c.125t), 2o(c.125t))",
+			"glsl": "m(h(o(cos(.125*t),m(sin(.125*t))),a(),cos(.125*t)),2.0*o(cos(.125*t)))"
+		},
+		{
+			"input": "m(m, -.5t)+.25o(o(1, t))",
+			"glsl": "m(m(),-.5*t)+.25*o(o(1.0,t))"
+		},
+		{
+			"input": "m(m, -.5t)+.25o(o(1, t+2c(t+.58c2t)-1.23s(.75t)))",
+			"glsl": "m(m(),-.5*t)+.25*o(o(1.0,t+2.0*c(t+.58*cos(2.0*t))-1.23*s(.75*t)))"
+		},
+		{
+			"input": "mZ",
+			"glsl": "m()*1.61803398874989"
+		},
+		{
+			"input": "max(m(c.125t), o(c.125t))",
+			"glsl": "max(m(cos(.125*t)),o(cos(.125*t)))"
+		},
+		{
+			"input": "mct",
+			"glsl": "m()*cos(t)"
+		},
+		{
+			"input": "o(.5o(.707,t))",
+			"glsl": "o(.5*o(.707,t))"
+		},
+		{
+			"input": "o(.8888)ct0",
+			"glsl": "o(.8888)*cos(t)*0.0"
+		},
+		{
+			"input": "o(Zc.125t)c.125t",
+			"glsl": "o(1.61803398874989*cos(.125*t))*cos(.125*t)"
+		},
+		{
+			"input": "oct",
+			"glsl": "o()*cos(t)"
+		},
+		{
+			"input": "q(0, 0, cat)",
+			"glsl": "q(0.0,0.0,(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "q(2cucv, tanh((G+4)cucv), cat)",
+			"glsl": "q(2.0*cos(u)*cos(v),tanh((G+4.0)*cos(u)*cos(v)),(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "q(2sucv, tanh((G+4)sucv), cat)",
+			"glsl": "q(2.0*sin(u)*cos(v),tanh((G+4.0)*sin(u)*cos(v)),(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "q(2sv, tanh((G+4)sv), cat)",
+			"glsl": "q(2.0*sin(v),tanh((G+4.0)*sin(v)),(0.49999*cos(t)+0.5))"
+		},
+		{
+			"input": "q(b(1, .5t), 8m(8, 3t), o(1, .5t))",
+			"glsl": "q(b(1.0,.5*t),8.0*m(8.0,3.0*t),o(1.0,.5*t))"
+		},
+		{
+			"input": "q(b(1, t), 8m(12, 3t), o)",
+			"glsl": "q(b(1.0,t),8.0*m(12.0,3.0*t),o())"
+		},
+		{
+			"input": "q(b, 8m(12,t), o)",
+			"glsl": "q(b(),8.0*m(12.0,t),o())"
+		},
+		{
+			"input": "s(-h(u,v)+t)",
+			"glsl": "s(-h(u,v)+t)"
+		},
+		{
+			"input": "u+c(v+t)",
+			"glsl": "u+c(v+t)"
+		},
+		{
+			"input": "u2",
+			"glsl": "u*2.0"
+		},
+		{
+			"input": "v+c(u+t)",
+			"glsl": "v+c(u+t)"
+		},
+		{
+			"input": "vcv3",
+			"glsl": "v*cos(v)*3.0"
+		},
+		{
+			"input": "ù",
+			"glsl": "3.0*m(.5)*cos(t)"
+		},
+		{
+			"input": "2+.33c(16c(.25t)v)s16u",
+			"glsl": "2.0+.33*c(16.0*c(.25*t)*v)*sin(16.0*u)"
+		}
+	],
+	"differences": [
+		{
+			"input": "(cu**8ct)8suv",
+			"glsl": "(pow(cos(u), 8.0)*cos(t))*8.0*sin(u)*v",
+			"web": "(pow(cos(u), 8.0)*cos(t)*8.0*sin(u))*v",
+			"why": "La regex de l'abrégé avalait la parenthèse fermante (cos(t)8su) au lieu de cos(t)) ; même valeur, produits regroupés autrement."
+		},
+		{
+			"input": "ùu",
+			"glsl": "3.0*m(.5)*cos(t)*u",
+			"web": "3.0*m(.5)*cos(t*u)",
+			"why": "ù vaut 3m(.5)ct ; le web collait la variable suivante à l'argument du cosinus (cos(t*u))."
+		},
+		{
+			"input": "2+.33c(16c.25t)vs16u",
+			"glsl": "2.0+.33*c(16.0*cos(.25*t))*v*sin(16.0*u)",
+			"web": "2.0+.33*c(16.0*cos(.25*t)*v)*sin(16.0*u)",
+			"why": "Le web faisait entrer v dans c(...) en déplaçant la parenthèse (c(16*cos(.25*t)*v)) ; l'expression se lit telle qu'écrite. La scène Ovni utilise désormais 2+.33c(16c(.25t)v)s16u, identique sur le web et en C++."
+		}
+	],
+	"fixes": [
+		{
+			"input": "sqrt(u)",
+			"glsl": "sqrt(u)",
+			"web": "sin(qrt)*(u)"
+		},
+		{
+			"input": "log(u)",
+			"glsl": "log(u)",
+			"web": "logo()*g(u)"
+		},
+		{
+			"input": "atan(u,v)",
+			"glsl": "atan(u,v)",
+			"web": "a()*tan(u,v)"
+		},
+		{
+			"input": "acos(u)",
+			"glsl": "acos(u)",
+			"web": "a()*cos(u)"
+		},
+		{
+			"input": "clamp(u,0,1)",
+			"glsl": "clamp(u,0.0,1.0)",
+			"web": "cloga()*m()*p*(u,0.0,1.0)"
+		},
+		{
+			"input": "mix(u,v,.5)",
+			"glsl": "mix(u,v,.5)",
+			"web": "m()*i*x*(u,v,.5)"
+		},
+		{
+			"input": "length(u)",
+			"glsl": "length(u)",
+			"web": "loge*n*gt*h(u)"
+		},
+		{
+			"input": "ceil(u)",
+			"glsl": "ceil(u)",
+			"web": "cei*log(u)"
+		},
+		{
+			"input": "round(u)",
+			"glsl": "round(u)",
+			"web": "ro()*u*nd*(u)"
+		},
+		{
+			"input": "cupv",
+			"glsl": "cos(u+v)",
+			"web": "cos(u)*p*v"
+		},
+		{
+			"input": "cumv",
+			"glsl": "cos(u-v)",
+			"web": "cos(u)*m()*v"
+		},
+		{
+			"input": "cudv",
+			"glsl": "cos(u/v)",
+			"web": "cos(u)*d*v"
+		},
+		{
+			"input": "cufv",
+			"glsl": "cos(u*v)",
+			"web": "cos(u)*fv"
+		},
+		{
+			"input": "svpu",
+			"glsl": "sin(v+u)",
+			"web": "sin(v)*p*u"
+		},
+		{
+			"input": "ct+u",
+			"glsl": "cos(t)+u",
+			"web": "cos(t+u)"
+		},
+		{
+			"input": "sR+z",
+			"glsl": "sin(h(x,y,z))+z",
+			"web": "sin(h(x,y,z)+z)"
+		},
+		{
+			"input": "asz",
+			"glsl": "a()*sin(z)",
+			"web": "asin(z)"
+		},
+		{
+			"input": "c2(u+t)",
+			"glsl": "cos(2.0*(u+t))",
+			"web": "c(2.0*u+t)"
+		},
+		{
+			"input": "ch(u,v)",
+			"glsl": "cos(h(u,v))",
+			"web": "ch(u,v)"
+		},
+		{
+			"input": "cw",
+			"glsl": "cos(w)",
+			"web": "cw"
+		},
+		{
+			"input": "cxN",
+			"glsl": "cos(xN)",
+			"web": "cos(x)*N"
+		},
+		{
+			"input": "u.5",
+			"glsl": "u*.5",
+			"web": "u.5"
+		},
+		{
+			"input": "Pu",
+			"glsl": "P*u",
+			"web": "Pu"
+		},
+		{
+			"input": "u**-2",
+			"glsl": "pow(u, -2.0)",
+			"web": "pow(u, )-2.0"
+		},
+		{
+			"input": "2Su",
+			"glsl": "2.0*S*u",
+			"web": "2.0*S(u)"
+		},
+		{
+			"input": "u<0?-u:u",
+			"glsl": "u<0.0?-u:u",
+			"web": "u<0.0*?-u*:u"
+		},
+		{
+			"input": "x²2",
+			"glsl": "pow(x, 2.0)*2.0",
+			"web": "pow(x, 22.0)"
+		},
+		{
+			"input": "epow(u,2)",
+			"glsl": "2.71828182845905*pow(u,2.0)",
+			"web": "epow(u,2.0)"
+		}
+	],
+	"errors": [
+		{
+			"input": "sqr(u)",
+			"column": 0,
+			"length": 3,
+			"message": "fonction inconnue « sqr »"
+		},
+		{
+			"input": "foo(u)",
+			"column": 0,
+			"length": 3,
+			"message": "fonction inconnue « foo »"
+		},
+		{
+			"input": "sinu",
+			"column": 0,
+			"length": 3,
+			"message": "« sin » s'écrit avec des parenthèses : sin(…)"
+		},
+		{
+			"input": "2cucv+",
+			"column": 6,
+			"length": 1,
+			"message": "expression incomplète : il manque une valeur après « + »"
+		},
+		{
+			"input": "cu)",
+			"column": 2,
+			"length": 1,
+			"message": "parenthèse fermante en trop"
+		},
+		{
+			"input": "(cu",
+			"column": 0,
+			"length": 1,
+			"message": "parenthèse non fermée"
+		},
+		{
+			"input": "h(u)",
+			"column": 0,
+			"length": 1,
+			"message": "« h » attend 2, 3 ou 4 arguments (1 donné)"
+		},
+		{
+			"input": "cosh(u,v)",
+			"column": 0,
+			"length": 4,
+			"message": "« cosh » attend 1 argument (2 donnés)"
+		},
+		{
+			"input": "u**",
+			"column": 1,
+			"length": 2,
+			"message": "il manque l'exposant après « ** » (u**2)"
+		},
+		{
+			"input": "u***",
+			"column": 1,
+			"length": 3,
+			"message": "il manque l'exposant après « *** » (u***2)"
+		},
+		{
+			"input": "***2",
+			"column": 0,
+			"length": 3,
+			"message": "il manque la base de « *** » (u***2)"
+		},
+		{
+			"input": "u***-2",
+			"column": 4,
+			"length": 1,
+			"message": "exposant négatif : écrivez-le entre parenthèses, u***(-2)"
+		},
+		{
+			"input": "2*/u",
+			"column": 2,
+			"length": 1,
+			"message": "il manque une valeur avant « / »"
+		},
+		{
+			"input": "c+u",
+			"column": 1,
+			"length": 1,
+			"message": "l'argument de « c » s'arrête avant « + » : écrivez cu, ou c(u)"
+		},
+		{
+			"input": "c2*u",
+			"column": 2,
+			"length": 1,
+			"message": "l'argument de « c » s'arrête avant « * » : écrivez c2u, ou c(2*u)"
+		},
+		{
+			"input": "cf",
+			"column": 1,
+			"length": 1,
+			"message": "« f » n'est ni une variable ni une fonction connue"
+		},
+		{
+			"input": "f(1,2)",
+			"column": 0,
+			"length": 1,
+			"message": "fonction inconnue « f »"
+		},
+		{
+			"input": "u%2",
+			"column": 1,
+			"length": 1,
+			"message": "« % » n'existe pas en GLSL : écrivez mod(a, b)"
+		},
+		{
+			"input": "u^2",
+			"column": 1,
+			"length": 1,
+			"message": "« ^ » : la puissance s'écrit ** (u**2), ou *** pour la puissance signée"
+		},
+		{
+			"input": "1.2.3",
+			"column": 0,
+			"length": 4,
+			"message": "nombre mal formé : un seul point décimal"
+		},
+		{
+			"input": "u<0",
+			"column": 1,
+			"length": 1,
+			"message": "une comparaison s'utilise avec ? : (u<0 ? -u : u)"
+		},
+		{
+			"input": "u<0?u",
+			"column": 5,
+			"length": 1,
+			"message": "il manque « : » après « ? » (u<0 ? -u : u)"
+		},
+		{
+			"input": "vec3(u,v,t)",
+			"column": 0,
+			"length": 4,
+			"message": "fonction inconnue « vec3 »"
+		},
+		{
+			"input": "()",
+			"column": 1,
+			"length": 1,
+			"message": "parenthèses vides"
+		},
+		{
+			"input": "u,v",
+			"column": 1,
+			"length": 1,
+			"message": "« , » n'est permis qu'entre les arguments d'une fonction"
+		},
+		{
+			"input": "l",
+			"column": 0,
+			"length": 1,
+			"message": "« l » s'utilise avec des parenthèses : l(…)"
+		},
+		{
+			"input": "cau",
+			"column": 0,
+			"length": 2,
+			"message": "ca et sa s'utilisent avec t : cat, ca.5t, sa2t"
+		},
+		{
+			"input": "V",
+			"column": 0,
+			"length": 1,
+			"message": "« V » n'est ni une variable ni une fonction connue"
+		},
+		{
+			"input": "tan u",
+			"column": 0,
+			"length": 3,
+			"message": "« tan » s'écrit avec des parenthèses : tan(…)"
+		},
+		{
+			"input": "  su#",
+			"column": 4,
+			"length": 1,
+			"message": "caractère inattendu « # »"
+		}
+	],
+	"contexts": [
+		{
+			"input": "x+u",
+			"context": "position",
+			"error": "« x » n'est pas disponible ici, seulement dans les rotations alpha, beta, theta, l'équation de déformation et la rotation de la normale"
+		},
+		{
+			"input": "x+u",
+			"context": "rotation",
+			"glsl": "x+u"
+		},
+		{
+			"input": "R",
+			"context": "position",
+			"error": "« R » (distance à l'origine) n'est pas disponible ici, seulement dans les rotations alpha, beta, theta, l'équation de déformation et la rotation de la normale"
+		},
+		{
+			"input": "cR",
+			"context": "deformation",
+			"glsl": "cos(h(x,y,z))"
+		},
+		{
+			"input": ".57m(16m(ZN)+4o(ZN), t)",
+			"context": "deformation",
+			"glsl": ".57*m(16.0*m(1.61803398874989*N)+4.0*o(1.61803398874989*N),t)"
+		},
+		{
+			"input": "2N",
+			"context": "rotation",
+			"error": "« N » n'est pas disponible ici, seulement dans l'équation de déformation"
+		},
+		{
+			"input": ".0625c(64xNyNzN+t)",
+			"context": "normal",
+			"glsl": ".0625*c(64.0*xN*yN*zN+t)"
+		},
+		{
+			"input": "d*cu",
+			"context": "normal",
+			"error": "« d » n'est pas disponible ici, seulement dans les équations X, Y, Z, les rotations alpha, beta, theta et l'équation de déformation"
+		},
+		{
+			"input": "cOv",
+			"context": "position",
+			"error": "« O » n'est pas disponible ici, seulement dans l'équation de déformation"
+		},
+		{
+			"input": "pn+kw",
+			"context": "position",
+			"glsl": "p*n+k*w"
+		}
+	],
+	"macros": [
+		{
+			"input": "X+Y",
+			"macroX": "2u",
+			"macroY": "sv",
+			"glsl": "(2.0*u)+(sin(v))"
+		},
+		{
+			"input": "cX",
+			"macroX": "u+t",
+			"macroY": "v",
+			"glsl": "c(u+t)"
+		},
+		{
+			"input": "X+1",
+			"macroX": "sqr(u)",
+			"macroY": "v",
+			"error": {
+				"source": "macroX",
+				"column": 0,
+				"length": 3,
+				"message": "fonction inconnue « sqr »"
+			}
+		},
+		{
+			"input": "Y",
+			"macroX": "u",
+			"macroY": "  ",
+			"error": {
+				"source": "expression",
+				"column": 0,
+				"length": 1,
+				"message": "la macro Y est vide"
+			}
+		},
+		{
+			"input": "X",
+			"macroX": "Y+1",
+			"macroY": "v",
+			"error": {
+				"source": "macroX",
+				"column": 0,
+				"length": 1,
+				"message": "une macro ne peut pas utiliser X ou Y"
+			}
+		}
+	]
+}

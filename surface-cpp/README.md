@@ -7,7 +7,7 @@ Comme la version web, la surface est calculée **entièrement par le GPU** : le 
 ## Dépendances
 
 ```bash
-sudo apt install build-essential cmake libglfw3-dev libglm-dev libepoxy-dev libpcre2-dev
+sudo apt install build-essential cmake libglfw3-dev libglm-dev libepoxy-dev
 ```
 
 Dear ImGui est téléchargé automatiquement par CMake au premier `cmake`.
@@ -26,6 +26,14 @@ Les shaders sont lus au lancement depuis `shaders/` : on peut les modifier sans 
 `SURFACE_FORM="Klein Bottle"` choisit la forme de départ, `SURFACE_SHADER="Marble"` le shader
 couleur, `SURFACE_SCENE=fichier.json` charge une scène, et `SURFACE_EDITOR=1` ouvre l'éditeur
 de shader au lancement.
+
+## Équations
+
+Les champs d'équation acceptent la notation abrégée de la version web (`2cucv`, `u***2`,
+`m`…), décrite dans [docs/notation.md](docs/notation.md). Une faute est signalée dans son
+champ, sans compiler : les caractères concernés sont soulignés en rouge, et le message
+s'affiche dessous (« position 8 : fonction inconnue « sqr » »). L'ancienne surface reste
+affichée en attendant.
 
 ## Shaders couleur
 
@@ -123,7 +131,10 @@ maillage entier — le motif peut donc différer légèrement quand la symétrie
 ctest --test-dir build --output-on-failure
 ```
 
-- `transpiler` : le transpileur C++ doit produire exactement la même sortie que le transpileur JS original.
+- `expression_parser` : l'analyseur de la notation abrégée produit le même GLSL que le transpileur
+  JS original (`transpiler_cases.json`) et que les scènes enregistrées, sauf les différences voulues ;
+  ses messages d'erreur, la vérification des variables par champ et les macros sont testés
+  (`expression_cases.json`).
 - `forms_compile` : chaque forme, chacun des 226 shaders couleur et les shaders de déformation
   doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
 - `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés.
@@ -136,10 +147,10 @@ ctest --test-dir build --output-on-failure
 
 ## Données reprises de la version web
 
-`tools/extract_web_data.mjs` (Node) extrait de `../js` les règles de notation abrégée
-(`src/core/TranspilerRules.inc`), la bibliothèque GLSL (`shaders/utils.glsl`), le catalogue
+`tools/extract_web_data.mjs` (Node) extrait de `../js` la bibliothèque GLSL (`shaders/utils.glsl`), le catalogue
 des formes (`data/forms.json`), les shaders couleur et leurs utilitaires (`data/*_shaders.json`,
-`shaders/fragment_*.glsl`) et les cas de test du transpileur. Après une modification
+`shaders/fragment_*.glsl`) et les sorties du transpileur web, référence de l'analyseur
+(`tests/transpiler_cases.json`). Après une modification
 de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mjs`.
 
 ## Structure
@@ -147,19 +158,20 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 | Dossier | Rôle |
 |---|---|
 | `src/app/` | Fenêtre, contexte GL, boucle de rendu, entrées souris |
-| `src/core/` | Paramètres (`glo.params`), transpileur, catalogue des formes, génération GLSL |
+| `src/core/` | Paramètres (`glo.params`), analyseur de la notation, catalogue des formes, génération GLSL |
 | `src/gl/` | Compilation des programmes GLSL |
 | `src/render/` | Caméra orbitale (façon ArcRotateCamera) et surface GPU |
 | `src/ui/` | Panneaux ImGui |
 | `shaders/` | Gabarits GLSL ; `//@POSITION_CODE@` reçoit le code des équations |
 | `data/` | Catalogue des formes |
+| `docs/` | Notation abrégée : grammaire, erreurs, différences avec le web |
 | `tests/` | Tests (ctest) |
 | `tools/` | Extraction des données de la version web |
 
 ## Avancement
 
 1. ✅ Squelette : fenêtre, ImGui, caméra orbitale, surface 100 % GPU
-2. ✅ Transpileur de la notation abrégée, 3 systèmes de coordonnées, 51 formes prédéfinies
+2. ✅ Analyseur de la notation abrégée (erreurs situées), 3 systèmes de coordonnées, 51 formes prédéfinies
 3. ✅ Shaders de couleur, éclairage, éditeur GLSL avec erreurs à la ligne
 4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
 5. ✅ Scènes JSON (compatibles web), export OBJ/STL, historique, vidéo, rotation automatique

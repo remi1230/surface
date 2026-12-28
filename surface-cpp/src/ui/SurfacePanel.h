@@ -5,6 +5,7 @@
 
 #include "core/Forms.h"
 #include "core/Params.h"
+#include "core/PositionGLSL.h"
 
 class ShaderLibrary;
 
@@ -33,6 +34,7 @@ struct PanelInfo {
 	const std::vector<Form>& forms;
 	int currentForm;
 	const std::string& shaderError;
+	const std::vector<EquationError>& equationErrors;   ///< Erreurs de notation, affichées sous leur champ
 	const std::string& positionCode;
 	const ShaderLibrary& shaders;
 	bool deformCodeActive;   ///< Le code de l'éditeur de déformation est appliqué

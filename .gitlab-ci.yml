@@ -12,6 +12,12 @@ stages:
 surface-cpp:
   stage: test
   image: ubuntu:26.04
+  # Seulement quand la partie C++ ou ce fichier change (un push limité à la version web
+  # ne lance rien). Un pipeline lancé à la main depuis GitLab exécute toujours le job.
+  rules:
+    - changes:
+        - surface-cpp/**/*
+        - .gitlab-ci.yml
   variables:
     DEBIAN_FRONTEND: noninteractive
     # Rendu logiciel imposé : pas de pilote matériel sur le runner

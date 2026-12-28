@@ -146,7 +146,7 @@ ctest --test-dir build --output-on-failure
   les images envoyées (vérifié avec ffprobe).
 
 L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces six
-suites à chaque push, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
+suites à chaque push qui modifie `surface-cpp/` ou `.gitlab-ci.yml`, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
 `gpu_export` y tournent avec le rendu logiciel de Mesa (llvmpipe) dans un serveur X virtuel.
 Pour reproduire ces conditions en local :
 

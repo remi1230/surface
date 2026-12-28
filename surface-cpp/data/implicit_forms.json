@@ -1,0 +1,142 @@
+[
+	{
+		"text": "Sphère",
+		"typeCoords": "implicit",
+		"f": "x²+y²+z²-4",
+		"bound": 2.5,
+		"resolution": 96,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 9
+		}
+	},
+	{
+		"text": "Sphère bosselée",
+		"typeCoords": "implicit",
+		"f": "x²+y²+z²-4+3o(1.2,t)",
+		"bound": 3,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 10
+		}
+	},
+	{
+		"text": "Tore",
+		"typeCoords": "implicit",
+		"f": "(h(x,y)-2)²+z²-.5",
+		"bound": 3,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.6283185307179586,
+			"distance": 10
+		}
+	},
+	{
+		"text": "Cœur",
+		"typeCoords": "implicit",
+		"f": "(x²+2.25y²+z²-1)³-x²z³-.1125y²z³",
+		"bound": 1.5,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.0,
+			"beta": -0.19634954084936207,
+			"distance": 5.5
+		}
+	},
+	{
+		"text": "Gyroïde",
+		"typeCoords": "implicit",
+		"f": "sxcy+sycz+szcx",
+		"bound": 6.283185307179586,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 34
+		}
+	},
+	{
+		"text": "Schwarz P",
+		"typeCoords": "implicit",
+		"f": "cx+cy+cz",
+		"bound": 6.283185307179586,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 34
+		}
+	},
+	{
+		"text": "Tanglecube",
+		"typeCoords": "implicit",
+		"f": "x**4-5x²+y**4-5y²+z**4-5z²+11.8",
+		"bound": 3,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 11
+		}
+	},
+	{
+		"text": "Gouttes",
+		"typeCoords": "implicit",
+		"f": "3-1/h(x-1.2ct,y,z)²-1/h(x+1.2ct,y,z)²-1/h(x,y-1.2st,z)²",
+		"bound": 3,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 10
+		}
+	},
+	{
+		"text": "Hyperboloïde",
+		"typeCoords": "implicit",
+		"f": "x²+y²-z²-1",
+		"bound": 2.5,
+		"resolution": 96,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 11
+		}
+	},
+	{
+		"text": "Sphère gyroïde",
+		"typeCoords": "implicit",
+		"f": "x²+y²+z²-6+2(s2xc2y+s2yc2z+s2zc2x)ct",
+		"bound": 3.5,
+		"resolution": 128,
+		"orient": {
+			"axis": "Y",
+			"direction": 1,
+			"alpha": 0.7853981633974483,
+			"beta": -0.39269908169872414,
+			"distance": 12
+		}
+	}
+]

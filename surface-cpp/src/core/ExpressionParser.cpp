@@ -77,7 +77,9 @@ enum ContextBit : unsigned {
 	kRot = 1u << int(ExprContext::Rotation),
 	kDef = 1u << int(ExprContext::Deformation),
 	kNorm = 1u << int(ExprContext::NormalRotation),
-	kAll = kPos | kRot | kDef | kNorm,
+	kImp = 1u << int(ExprContext::Implicit),
+	kAll = kPos | kRot | kDef | kNorm,   ///< champs des surfaces paramétriques
+	kEvery = kAll | kImp,
 };
 
 struct VarInfo {
@@ -87,16 +89,16 @@ struct VarInfo {
 
 /// Variables locales des fonctions où le code est injecté (shaders/surface.vert.glsl) et uniforms.
 const VarInfo kVariables[] = {
-	{"u", kAll}, {"v", kAll}, {"t", kAll}, {"i", kAll}, {"j", kAll},
+	{"u", kEvery}, {"v", kEvery}, {"t", kEvery}, {"i", kAll}, {"j", kAll},
 	{"d", kPos | kRot | kDef}, {"k", kPos | kRot | kDef}, {"p", kPos | kRot | kDef},
 	{"w", kPos | kRot | kDef}, {"n", kPos | kRot | kDef},
-	{"x", kRot | kDef | kNorm}, {"y", kRot | kDef | kNorm}, {"z", kRot | kDef | kNorm},
+	{"x", kRot | kDef | kNorm | kImp}, {"y", kRot | kDef | kNorm | kImp}, {"z", kRot | kDef | kNorm | kImp},
 	{"xN", kDef | kNorm}, {"yN", kDef | kNorm}, {"zN", kDef | kNorm},
 	{"N", kDef}, {"O", kDef}, {"iP", kDef}, {"jP", kDef},
 	// Uniforms (curseurs A–M et paramètres)
-	{"A", kAll}, {"B", kAll}, {"C", kAll}, {"D", kAll}, {"E", kAll}, {"F", kAll}, {"G", kAll},
-	{"H", kAll}, {"I", kAll}, {"J", kAll}, {"K", kAll}, {"L", kAll}, {"M", kAll},
-	{"P", kAll}, {"S", kAll}, {"T", kAll}, {"U", kAll},
+	{"A", kEvery}, {"B", kEvery}, {"C", kEvery}, {"D", kEvery}, {"E", kEvery}, {"F", kEvery}, {"G", kEvery},
+	{"H", kEvery}, {"I", kEvery}, {"J", kEvery}, {"K", kEvery}, {"L", kEvery}, {"M", kEvery},
+	{"P", kEvery}, {"S", kEvery}, {"T", kEvery}, {"U", kEvery},
 };
 
 const VarInfo* findVariable(std::string_view name) {
@@ -123,9 +125,9 @@ bool isUniform(std::string_view n) { return n.size() == 1 && ((n[0] >= 'A' && n[
 
 std::string contextList(unsigned contexts) {
 	static const char* labels[] = {"les équations X, Y, Z", "les rotations alpha, beta, theta",
-		"l'équation de déformation", "la rotation de la normale"};
+		"l'équation de déformation", "la rotation de la normale", "l'équation implicite"};
 	std::vector<std::string> parts;
-	for (int c = 0; c < 4; ++c) if (contexts & (1u << c)) parts.push_back(labels[c]);
+	for (int c = 0; c < 5; ++c) if (contexts & (1u << c)) parts.push_back(labels[c]);
 	std::string out;
 	for (size_t k = 0; k < parts.size(); ++k) {
 		if (k > 0) out += k + 1 == parts.size() ? " et " : ", ";
@@ -550,6 +552,11 @@ private:
 		return join(parts, "*");
 	}
 
+	/// pow est indéfini pour une base négative en GLSL : sans effet visible sur une surface
+	/// paramétrique (le web fait de même), mais une surface implicite comme le cœur a besoin
+	/// de y³ < 0. Le compute shader implicite définit ipow, qui garde le signe des puissances impaires.
+	std::string powName() const { return context_ == ExprContext::Implicit ? "ipow" : "pow"; }
+
 	// puissance := atome ('²' | '³')* ( '**' ('+'|'-')* puissance )?
 	Item parsePower() {
 		const size_t start = pos_;
@@ -562,7 +569,7 @@ private:
 		while (at(Tok::Square) || at(Tok::Cube)) {
 			const bool square = next().type == Tok::Square;
 			const Item::Kind kind = base.isWord() || base.kind == Item::Kind::Squared ? Item::Kind::Squared : Item::Kind::Unit;
-			base = {"pow(" + base.glsl + ", " + (square ? "2.0" : "3.0") + ")", kind, {}};
+			base = {powName() + "(" + base.glsl + ", " + (square ? "2.0" : "3.0") + ")", kind, {}};
 		}
 		if (at(Tok::Pow)) {
 			const Token& op = next();
@@ -572,7 +579,7 @@ private:
 				if (at(Tok::End)) fail(op, "il manque l'exposant après « ** » (u**2)");
 				missingValue();
 			}
-			base = Item::unit("pow(" + base.glsl + ", " + sign + parsePower().glsl + ")");
+			base = Item::unit(powName() + "(" + base.glsl + ", " + sign + parsePower().glsl + ")");
 		}
 		return base;
 	}

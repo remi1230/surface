@@ -109,6 +109,8 @@ void App::toggleWalk(bool autopilot) {
 		// La même touche bascule entre marche manuelle et pilote automatique sans quitter la surface.
 		if (walker_.autopilot != autopilot) { walker_.autopilot = autopilot; return; }
 		stopWalk();
+	} else if (params_.coordsType == CoordsType::Implicit) {
+		notify("Le mode marche suit une surface paramétrée (u, v) : il n'est pas disponible pour une surface implicite.", true);
 	} else if (!startWalk(autopilot)) {
 		notify("Rien à parcourir : il faut une grille u × v d'au moins 2 × 2.", true);
 	}

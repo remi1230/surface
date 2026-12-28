@@ -42,6 +42,7 @@ SurfaceMesh::~SurfaceMesh() {
 	if (importBuffers_[0]) glDeleteBuffers(2, importBuffers_);
 	if (ebo_) glDeleteBuffers(1, &ebo_);
 	if (vao_) glDeleteVertexArrays(1, &vao_);
+	if (implicitVao_) glDeleteVertexArrays(1, &implicitVao_);
 }
 
 bool SurfaceMesh::loadTemplates() {
@@ -51,6 +52,7 @@ bool SurfaceMesh::loadTemplates() {
 		fragmentTemplate_ = resolveIncludes(readTextFile(kShaderDir + "/surface.frag.glsl"));
 		// Le pied affiché dans l'éditeur, sans la ligne d'en-tête du fichier généré.
 		footer_ = readTextFile(kShaderDir + "/fragment_footer.glsl");
+		implicitTemplate_ = resolveIncludes(readTextFile(kShaderDir + "/implicit.comp.glsl"));
 		footer_ = footer_.substr(footer_.find('\n') + 1);
 	} catch (const std::exception& e) {
 		error_ = e.what();
@@ -65,6 +67,7 @@ bool SurfaceMesh::init(const SurfaceParams& params, const std::string& editorTex
 
 	// Le core profile exige un VAO lié pour dessiner, même sans attribut.
 	glGenVertexArrays(1, &vao_);
+	glGenVertexArrays(1, &implicitVao_);
 	glGenBuffers(1, &ebo_);
 	return setFragmentSource(params, editorText);
 }
@@ -136,13 +139,18 @@ void SurfaceMesh::clearImportedMesh(const SurfaceParams& params) {
 bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	// Code de l'éditeur de maillage (_positionEditorCode) ou équations du système de coordonnées.
 	std::vector<EquationError> equationErrors;
-	positionCode_ = positionOverride_ ? *positionOverride_ : buildPositionGLSL(params, &equationErrors);
+	// En mode implicite, les sommets viennent du compute shader : le code de maillage ne sert pas.
+	const bool implicit = implicitMode(params);
+	const bool override = positionOverride_ && !implicit;
+	positionCode_ = override ? *positionOverride_ : buildPositionGLSL(params, &equationErrors);
+	const std::string implicitField = implicit ? buildImplicitGLSL(params, &equationErrors) : "";
 	std::string vertexSrc = vertexTemplate_;
-	replaceFirst(vertexSrc, "//@POSITION_CODE@", positionOverride_
+	replaceFirst(vertexSrc, "//@POSITION_CODE@", override
 		? "#line " + std::to_string(positionLine_) + " 2\n" + *positionOverride_ + "\n#line 100000 0\n"
 		: positionCode_);
 	replaceFirst(vertexSrc, "//@NORMAL_ROTATION@", buildNormalRotationGLSL(params, &equationErrors));
 	if (imported_) replaceFirst(vertexSrc, "#version 460 core\n", "#version 460 core\n#define IMPORTED_MESH\n");
+	if (implicit) replaceFirst(vertexSrc, "#version 460 core\n", "#version 460 core\n#define IMPLICIT_MESH\n");
 	replaceFirst(vertexSrc, "//@DEFORMATION_CODE@",
 		buildDeformationGLSL(params, deformCode_ ? &*deformCode_ : nullptr, deformLine_, &equationErrors));
 
@@ -154,6 +162,13 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 		positionErrors_.clear();
 		error_.clear();
 		for (const EquationError& e : equationErrors_) error_ += (error_.empty() ? "" : "\n") + describeEquationError(e);
+		return false;
+	}
+	if (implicit && !implicit_.build(implicitTemplate_, implicitField)) {
+		fragmentErrors_.clear();
+		deformErrors_.clear();
+		positionErrors_.clear();
+		error_ = implicit_.error();
 		return false;
 	}
 
@@ -293,6 +308,9 @@ int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params,
 	if (imported_) {
 		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, importBuffers_[0]);
 		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, importBuffers_[1]);
+	} else if (implicitMode(params)) {
+		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, implicit_.positionBuffer());
+		glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, implicit_.normalBuffer());
 	}
 
 	// Shader couleur : mêmes valeurs que updateAllUniforms (js/GPUShaderMesh.js).
@@ -328,12 +346,20 @@ int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params,
 void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
 	const OrbitCamera& camera, const glm::mat4& projection) {
 	if (!program_.valid()) return;
-	ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
+	const bool implicit = implicitMode(params);
+	if (implicit) implicit_.update(params, shading, view.t);
+	else ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
 	const int copies = applyUniforms(program_, params, shading, view, camera, projection);
 
 	glPolygonMode(GL_FRONT_AND_BACK, view.wireframe ? GL_LINE : GL_FILL);
-	glBindVertexArray(vao_);
-	glDrawElementsInstanced(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr, copies);
+	if (implicit) {
+		glBindVertexArray(implicitVao_);
+		glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, implicit_.indexBuffer());
+		glDrawElementsInstanced(GL_TRIANGLES, GLsizei(implicit_.indexCount()), GL_UNSIGNED_INT, nullptr, copies);
+	} else {
+		glBindVertexArray(vao_);
+		glDrawElementsInstanced(GL_TRIANGLES, indexCount_, GL_UNSIGNED_INT, nullptr, copies);
+	}
 	glBindVertexArray(0);
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 }
@@ -341,9 +367,13 @@ void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading
 bool SurfaceMesh::captureGeometry(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
 	const OrbitCamera& camera, ExportGeometry& out, std::string& error) {
 	if (vertexSource_.empty()) { error = "Aucun maillage compilé."; return false; }
-	ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
+	const bool implicit = implicitMode(params);
+	if (implicit) implicit_.update(params, shading, view.t);
+	else ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
+	const std::vector<uint32_t> implicitIndices = implicit ? implicit_.readIndices() : std::vector<uint32_t>{};
+	const std::vector<uint32_t>& meshIndices = implicit ? implicitIndices : indices_;
 
-	const size_t verticesPerCopy = size_t(params.stepsU + 1) * size_t(params.stepsV + 1);
+	const size_t verticesPerCopy = implicit ? size_t(implicit_.vertexCount()) : size_t(params.stepsU + 1) * size_t(params.stepsV + 1);
 	const int symX = std::max(params.symmetrizeX, 1), symY = std::max(params.symmetrizeY, 1), symZ = std::max(params.symmetrizeZ, 1);
 	const size_t copies = imported_ ? 1 : params.addSymmetry ? size_t(1 + (symX - 1) + (symY - 1) + (symZ - 1)) : size_t(symX) * symY * symZ;
 	const size_t total = verticesPerCopy * copies;
@@ -394,10 +424,10 @@ bool SurfaceMesh::captureGeometry(const SurfaceParams& params, const ShadingPara
 	for (glm::vec3& p : out.positions) p = glm::vec3(world * glm::vec4(p, 1.0f));
 
 	out.indices.clear();
-	out.indices.reserve(indices_.size() * copies);
+	out.indices.reserve(meshIndices.size() * copies);
 	for (size_t c = 0; c < copies; ++c) {
 		const uint32_t offset = uint32_t(c * verticesPerCopy);
-		for (uint32_t idx : indices_) out.indices.push_back(idx + offset);
+		for (uint32_t idx : meshIndices) out.indices.push_back(idx + offset);
 	}
 	return true;
 }

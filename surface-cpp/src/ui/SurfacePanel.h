@@ -44,9 +44,11 @@ struct PanelInfo {
 	bool geometryActive;     ///< Le maillage GLSL de l'éditeur remplace les équations
 	const std::string& importedName;   ///< OBJ importé affiché (vide sinon)
 	bool travelling;         ///< Travelling cinématique en cours
-	bool walking;            ///< Mode marche en cours        ///< Arrêt demandé, en attente de la fin du tour (boucle)
+	bool walking;            ///< Mode marche en cours
 	int recordedFrames;
 	float fps;
+	unsigned implicitTriangles;          ///< Triangles du maillage implicite
+	const std::string& implicitLimit;    ///< Message si le maillage implicite est tronqué
 };
 
 /**

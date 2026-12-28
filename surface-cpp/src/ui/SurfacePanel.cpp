@@ -10,7 +10,7 @@
 
 namespace {
 
-const char* kCoordsLabels[] = {"Cartésien", "Sphérique", "Cylindrique"};
+const char* kCoordsLabels[] = {"Cartésien", "Sphérique", "Cylindrique", "Implicite"};
 const char* kVarLabels[13] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"};
 
 /// Libellés des trois équations principales selon le système (cf. PositionGLSL.cpp).
@@ -56,7 +56,9 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	ImGui::Begin("Surface");
 	keepTitleBarVisible();
 
-	ImGui::Text("%.0f i/s  |  %d sommets  |  calcul 100 %% GPU", info.fps, (params.stepsU + 1) * (params.stepsV + 1));
+	const bool implicit = params.coordsType == CoordsType::Implicit && info.importedName.empty();
+	if (implicit) ImGui::Text("%.0f i/s  |  %u triangles  |  calcul 100 %% GPU", info.fps, info.implicitTriangles);
+	else ImGui::Text("%.0f i/s  |  %d sommets  |  calcul 100 %% GPU", info.fps, (params.stepsU + 1) * (params.stepsV + 1));
 	ImGui::Separator();
 
 	if (!info.importedName.empty()) {
@@ -89,7 +91,25 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	}
 
 	// ---------------- Équations ----------------
-	if (ImGui::CollapsingHeader("Équations", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (implicit && ImGui::CollapsingHeader("Équation implicite##section", ImGuiTreeNodeFlags_DefaultOpen)) {
+		// La surface est recalculée par le GPU dès qu'un réglage change : seule l'équation recompile.
+		actions.rebuildShader |= equationInput("f(x, y, z) = 0", params.textInputImplicit, EquationField::Implicit, info.equationErrors);
+		ImGui::TextDisabled("f < 0 à l'intérieur ; x, y, z, t, u et v (angles), A–M");
+		ImGui::SliderFloat("Boîte", &params.implicitBound, 0.25f, 24.0f, "± %.2f");
+		ImGui::SliderInt("Résolution", &params.implicitResolution, 16, 256, "%d³");
+		if (!info.implicitLimit.empty()) {
+			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 180, 90, 255));
+			ImGui::TextWrapped("%s", info.implicitLimit.c_str());
+			ImGui::PopStyleColor();
+		}
+		if (!info.shaderError.empty() && info.equationErrors.empty()) {
+			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 110, 110, 255));
+			ImGui::TextWrapped("%s", info.shaderError.c_str());
+			ImGui::PopStyleColor();
+		}
+	}
+
+	if (!implicit && ImGui::CollapsingHeader("Équations", ImGuiTreeNodeFlags_DefaultOpen)) {
 		const EquationLabels labels = equationLabels(params.coordsType);
 		// Recompilation à chaque frappe : un shader invalide garde l'ancien affichage.
 		actions.rebuildShader |= equationInput(labels.x, params.textInputX, EquationField::X, info.equationErrors);
@@ -187,7 +207,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	}
 
 	// ---------------- Domaine et résolution ----------------
-	if (ImGui::CollapsingHeader("Domaine", ImGuiTreeNodeFlags_DefaultOpen)) {
+	if (!implicit && ImGui::CollapsingHeader("Domaine", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::SliderFloat("u", &params.u, 0.01f, 4.0f * glm::pi<float>());
 		ImGui::SameLine();
 		if (ImGui::SmallButton("-##u")) params.u -= 0.01f;

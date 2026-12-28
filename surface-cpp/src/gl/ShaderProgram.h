@@ -24,7 +24,10 @@ public:
 	bool build(const std::string& vertexSrc, const std::string& fragmentSrc,
 		const std::vector<const char*>& feedbackVaryings = {});
 
-	enum class Stage { None, Vertex, Fragment, Link };
+	/// Programme de calcul (compute shader seul) ; même comportement en cas d'échec.
+	bool buildCompute(const std::string& computeSrc);
+
+	enum class Stage { None, Vertex, Fragment, Compute, Link };
 
 	bool valid() const { return program_ != 0; }
 	const std::string& lastError() const { return lastError_; }
@@ -35,6 +38,7 @@ public:
 
 	void set(const char* name, float value);
 	void set(const char* name, int value);
+	void set(const char* name, unsigned value);
 	void set(const char* name, const glm::vec2& value);
 	void set(const char* name, const glm::vec3& value);
 	void set(const char* name, const glm::vec4& value);
@@ -42,6 +46,7 @@ public:
 
 private:
 	GLint location(const char* name);
+	bool link(GLuint prog);
 
 	GLuint program_ = 0;
 	std::string lastError_;

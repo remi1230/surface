@@ -6,10 +6,13 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/constants.hpp>
 
-/** Système de coordonnées des équations (glo.coordsType). */
-enum class CoordsType { Cartesian, Spheric, Cylindrical };
+/**
+ * Système de coordonnées des équations (glo.coordsType). Implicit, propre à la version
+ * C++ : surface f(x, y, z) = 0, maillée sur le GPU (ImplicitMesher).
+ */
+enum class CoordsType { Cartesian, Spheric, Cylindrical, Implicit };
 
-const char* coordsTypeName(CoordsType type);   ///< "cartesian", "spheric", "cylindrical"
+const char* coordsTypeName(CoordsType type);   ///< "cartesian", "spheric", "cylindrical", "implicit"
 CoordsType coordsTypeFromName(const std::string& name);
 
 /**
@@ -40,6 +43,11 @@ struct SurfaceParams {
 	std::string textInputTheta;   ///< Rotation X
 	std::string textInputEvalX = "u";   ///< Macro X utilisable dans les équations
 	std::string textInputEvalY = "v";   ///< Macro Y
+
+	// ---- Surface implicite f(x, y, z) = 0 (CoordsType::Implicit) ----
+	std::string textInputImplicit = "x²+y²+z²-4";
+	float implicitBound = 3.0f;    ///< Boîte de calcul [-b, b]³
+	int implicitResolution = 128;  ///< Cubes par côté de la boîte
 
 	/// Coefficients du domaine uv pour les shaders de couleur (glo.uvCoeff / uvParamsCoeff).
 	glm::vec2 uvCoeff{1.0f};

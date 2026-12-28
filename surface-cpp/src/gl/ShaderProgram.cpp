@@ -57,7 +57,26 @@ bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragm
 	glLinkProgram(prog);
 	glDeleteShader(vs);
 	glDeleteShader(fs);
+	return link(prog);
+}
 
+bool ShaderProgram::buildCompute(const std::string& computeSrc) {
+	std::string log;
+	GLuint cs = compileStage(GL_COMPUTE_SHADER, computeSrc, log);
+	if (!cs) {
+		failedStage_ = Stage::Compute;
+		failedLog_ = log;
+		lastError_ = "[compute] " + log;
+		return false;
+	}
+	GLuint prog = glCreateProgram();
+	glAttachShader(prog, cs);
+	glLinkProgram(prog);
+	glDeleteShader(cs);
+	return link(prog);
+}
+
+bool ShaderProgram::link(GLuint prog) {
 	GLint ok = GL_FALSE;
 	glGetProgramiv(prog, GL_LINK_STATUS, &ok);
 	if (!ok) {
@@ -66,7 +85,10 @@ bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragm
 		std::string info(len > 0 ? len : 1, '\0');
 		glGetProgramInfoLog(prog, len, nullptr, info.data());
 		glDeleteProgram(prog);
-		return fail(Stage::Link, "[link] ", info);
+		failedStage_ = Stage::Link;
+		failedLog_ = info;
+		lastError_ = "[link] " + info;
+		return false;
 	}
 
 	if (program_) glDeleteProgram(program_);
@@ -88,6 +110,7 @@ GLint ShaderProgram::location(const char* name) {
 
 void ShaderProgram::set(const char* name, float value) { glUniform1f(location(name), value); }
 void ShaderProgram::set(const char* name, int value) { glUniform1i(location(name), value); }
+void ShaderProgram::set(const char* name, unsigned value) { glUniform1ui(location(name), value); }
 void ShaderProgram::set(const char* name, const glm::vec2& value) { glUniform2fv(location(name), 1, glm::value_ptr(value)); }
 void ShaderProgram::set(const char* name, const glm::vec3& value) { glUniform3fv(location(name), 1, glm::value_ptr(value)); }
 void ShaderProgram::set(const char* name, const glm::vec4& value) { glUniform4fv(location(name), 1, glm::value_ptr(value)); }

@@ -93,6 +93,7 @@ add_executable(surface
 	src/gl/ShaderProgram.cpp
 	src/render/OrbitCamera.cpp
 	src/render/SurfaceMesh.cpp
+	src/render/ImplicitMesher.cpp
 	src/ui/SurfacePanel.cpp
 	src/ui/ShaderEditor.cpp
 	src/app/AppDocument.cpp
@@ -124,6 +125,7 @@ add_executable(test_forms_compile
 	src/gl/ShaderProgram.cpp
 	src/render/OrbitCamera.cpp
 	src/render/SurfaceMesh.cpp
+	src/render/ImplicitMesher.cpp
 )
 target_link_libraries(test_forms_compile PRIVATE surface_core glfw PkgConfig::EPOXY OpenGL::GL)
 target_compile_definitions(test_forms_compile PRIVATE
@@ -147,6 +149,7 @@ add_executable(test_gpu_export
 	src/gl/ShaderProgram.cpp
 	src/render/OrbitCamera.cpp
 	src/render/SurfaceMesh.cpp
+	src/render/ImplicitMesher.cpp
 	src/render/VideoRecorder.cpp
 )
 target_link_libraries(test_gpu_export PRIVATE surface_core glfw PkgConfig::EPOXY OpenGL::GL)
@@ -155,6 +158,20 @@ target_compile_definitions(test_gpu_export PRIVATE
 	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
 add_test(NAME gpu_export COMMAND test_gpu_export)
+
+add_executable(test_implicit
+	tests/test_implicit.cpp
+	src/gl/ShaderProgram.cpp
+	src/render/OrbitCamera.cpp
+	src/render/SurfaceMesh.cpp
+	src/render/ImplicitMesher.cpp
+)
+target_link_libraries(test_implicit PRIVATE surface_core glfw PkgConfig::EPOXY OpenGL::GL)
+target_compile_definitions(test_implicit PRIVATE
+	SURFACE_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
+	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+)
+add_test(NAME implicit COMMAND test_implicit)
 
 add_executable(test_walk tests/test_walk.cpp)
 target_link_libraries(test_walk PRIVATE surface_core)

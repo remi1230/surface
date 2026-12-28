@@ -714,7 +714,7 @@
 		{
 			"input": "x+u",
 			"context": "position",
-			"error": "« x » n'est pas disponible ici, seulement dans les rotations alpha, beta, theta, l'équation de déformation et la rotation de la normale"
+			"error": "« x » n'est pas disponible ici, seulement dans les rotations alpha, beta, theta, l'équation de déformation, la rotation de la normale et l'équation implicite"
 		},
 		{
 			"input": "x+u",
@@ -790,6 +790,26 @@
 			"input": "a(u/(3+2/3))+pi/(2**0.5)",
 			"context": "rotation",
 			"glsl": "a(u/(3.0+2.0/3.0))+3.14159265358979/(pow(2.0, 0.5))"
+		},
+		{
+			"input": "x²+y²+z²-4",
+			"context": "implicit",
+			"glsl": "ipow(x, 2.0)+ipow(y, 2.0)+ipow(z, 2.0)-4.0"
+		},
+		{
+			"input": "sxcy+sycz+szcx",
+			"context": "implicit",
+			"glsl": "sin(x)*cos(y)+sin(y)*cos(z)+sin(z)*cos(x)"
+		},
+		{
+			"input": "x**4-.2c8u+o(2,t)",
+			"context": "implicit",
+			"glsl": "ipow(x, 4.0)-.2*cos(8.0*u)+o(2.0,t)"
+		},
+		{
+			"input": "i+x",
+			"context": "implicit",
+			"error": "« i » n'est pas disponible ici, seulement dans les équations X, Y, Z, les rotations alpha, beta, theta, l'équation de déformation et la rotation de la normale"
 		}
 	],
 	"macros": [

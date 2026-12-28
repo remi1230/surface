@@ -11,6 +11,7 @@ const char* coordsTypeName(CoordsType type) {
 	switch (type) {
 		case CoordsType::Spheric: return "spheric";
 		case CoordsType::Cylindrical: return "cylindrical";
+		case CoordsType::Implicit: return "implicit";
 		default: return "cartesian";
 	}
 }
@@ -18,6 +19,7 @@ const char* coordsTypeName(CoordsType type) {
 CoordsType coordsTypeFromName(const std::string& name) {
 	if (name == "spheric") return CoordsType::Spheric;
 	if (name == "cylindrical") return CoordsType::Cylindrical;
+	if (name == "implicit") return CoordsType::Implicit;
 	return CoordsType::Cartesian;
 }
 
@@ -58,6 +60,11 @@ std::vector<Form> loadForms(const std::string& path) {
 		if (j.contains("uvCoeff")) f.uvCoeff = vec2From(j["uvCoeff"]);
 		if (j.contains("uvParamsCoeff")) f.uvParamsCoeff = vec2From(j["uvParamsCoeff"]);
 		f.start = j.value("start", false);
+		if (f.coordsType == CoordsType::Implicit) {
+			f.implicit = j.value("f", "");
+			f.bound = j.value("bound", f.bound);
+			f.resolution = j.value("resolution", f.resolution);
+		}
 
 		// Valeurs par défaut de viewOnAxis (js/grid.js) pour les champs absents.
 		if (j.contains("orient") && j["orient"].is_object()) {
@@ -77,6 +84,13 @@ std::vector<Form> loadForms(const std::string& path) {
 
 void applyForm(const Form& form, SurfaceParams& params, bool updateRots) {
 	params.coordsType = form.coordsType;
+	if (form.coordsType == CoordsType::Implicit) {
+		// Les équations paramétriques restent en place pour un retour à un autre système.
+		params.textInputImplicit = form.implicit;
+		params.implicitBound = form.bound;
+		params.implicitResolution = form.resolution;
+		return;
+	}
 	params.textInputX = form.fx;
 	params.textInputY = form.fy;
 	params.textInputZ = form.fz;

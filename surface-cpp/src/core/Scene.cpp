@@ -75,7 +75,9 @@ json sceneToJson(const SurfaceParams& p, const ShadingParams& s, const SceneMeta
 
 	j["uvToXy"] = meta.uvToXy;
 	j["updateRots"] = meta.updateRots;
-	j["coordsType"] = coordsTypeName(p.coordsType);
+	// Le web ne connaît pas les surfaces implicites : il voit une scène cartésienne
+	// (les équations X, Y, Z restent celles d'avant), la surface implicite est dans surfaceCpp.
+	j["coordsType"] = coordsTypeName(p.coordsType == CoordsType::Implicit ? CoordsType::Cartesian : p.coordsType);
 	j["formName"] = meta.formName;
 	j["shaderSelectIndex"] = meta.shaderIndex;
 	j["shaderCode"] = meta.shaderCode;
@@ -98,6 +100,12 @@ json sceneToJson(const SurfaceParams& p, const ShadingParams& s, const SceneMeta
 			{"lampSpecularIntensity", s.lampSpecularIntensity},
 			{"colorContrast", s.colorContrast}, {"colorRotation", s.colorRotation},
 		}},
+	};
+	cpp["implicit"] = {
+		{"active", p.coordsType == CoordsType::Implicit},
+		{"equation", p.textInputImplicit},
+		{"bound", p.implicitBound},
+		{"resolution", p.implicitResolution},
 	};
 	if (meta.deformCode) cpp["deformCode"] = *meta.deformCode;
 	if (meta.geometryCode) cpp["geometryCode"] = *meta.geometryCode;
@@ -187,6 +195,13 @@ void applySceneJson(const json& j, SurfaceParams& p, ShadingParams& s, SceneMeta
 	if (cpp.contains("uvParamsCoeff")) p.uvParamsCoeff = vec2From(cpp["uvParamsCoeff"], p.uvParamsCoeff);
 	readValue(cpp, "deformShaderIndex", meta.deformShaderIndex);
 	if (cpp.contains("deformCode") && cpp["deformCode"].is_string()) meta.deformCode = cpp["deformCode"].get<std::string>();
+	if (cpp.contains("implicit") && cpp["implicit"].is_object()) {
+		const json& im = cpp["implicit"];
+		readValue(im, "equation", p.textInputImplicit);
+		readValue(im, "bound", p.implicitBound);
+		readValue(im, "resolution", p.implicitResolution);
+		if (im.value("active", false)) p.coordsType = CoordsType::Implicit;
+	}
 	if (cpp.contains("geometryCode") && cpp["geometryCode"].is_string()) meta.geometryCode = cpp["geometryCode"].get<std::string>();
 
 	if (cpp.contains("shading") && cpp["shading"].is_object()) {
@@ -224,6 +239,7 @@ void applySceneJson(const json& j, SurfaceParams& p, ShadingParams& s, SceneMeta
 }
 
 bool equationsMatchForm(const SurfaceParams& p, const Form& form) {
+	if (form.coordsType == CoordsType::Implicit) return p.textInputImplicit == form.implicit;
 	return p.textInputX == form.fx && p.textInputY == form.fy && p.textInputZ == form.fz
 		&& p.textInputAlpha == form.alpha.value_or("") && p.textInputBeta == form.beta.value_or("");
 }

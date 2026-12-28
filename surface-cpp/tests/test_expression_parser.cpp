@@ -49,6 +49,7 @@ ExprContext contextNamed(const std::string& name) {
 	if (name == "rotation") return ExprContext::Rotation;
 	if (name == "deformation") return ExprContext::Deformation;
 	if (name == "normal") return ExprContext::NormalRotation;
+	if (name == "implicit") return ExprContext::Implicit;
 	return ExprContext::Any;
 }
 

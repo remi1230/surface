@@ -55,6 +55,8 @@ précède : `2u**2` donne `2.0*pow(u, 2.0)`.
 | xN, yN, zN | | | ✓ | ✓ |
 | N, O, iP, jP | | | ✓ | |
 
+Dans l'équation implicite, seuls x, y, z, t, u, v et les curseurs sont disponibles.
+
 Une variable utilisée hors de son champ est signalée avant la compilation : « « x » n'est
 pas disponible ici, seulement dans… ».
 
@@ -63,6 +65,20 @@ la position du point au moment de la déformation. Dans X, Y, Z, elles ne vaudra
 constante : elles y sont refusées (« « o » est une fonction de déformation : elle n'a pas de
 sens dans les équations X, Y, Z »). Dans les rotations, elles restent acceptées, comme sur le
 web, et valent une constante.
+
+## Équation implicite
+
+Le système **Implicite** dessine la surface f(x, y, z) = 0 dans la boîte [-b, b]³ (voir le
+README). Son unique champ utilise la même notation, avec quelques différences :
+
+- variables x, y, z, t, et u, v, qui donnent la longitude et la latitude du point autour de
+  l'axe z ; R vaut la distance à l'origine ; les curseurs A–M, P, S, T, U sont disponibles ;
+- les fonctions de déformation (`m`, `o`, `b`…) y lisent le point de l'espace : par exemple,
+  `x²+y²+z²-4+3o(1.2,t)` donne une sphère bosselée et animée ;
+- `²`, `³` et `**` gardent le signe d'une base négative pour un exposant impair (`ipow`) :
+  y³ vaut -8 pour y = -2, alors que `pow` est indéfini en GLSL pour une base négative.
+
+f < 0 est l'intérieur : les normales pointent vers les f croissants.
 
 ## Erreurs signalées
 

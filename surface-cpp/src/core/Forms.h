@@ -31,9 +31,14 @@ struct Form {
 	std::optional<glm::vec2> uvParamsCoeff;
 	FormOrient orient;
 	bool start = false;
+	// Surface implicite (typeCoords "implicit", data/implicit_forms.json)
+	std::string implicit;      ///< f(x, y, z)
+	float bound = 3.0f;
+	int resolution = 128;
 };
 
-/// Charge data/forms.json (généré par tools/extract_web_data.mjs depuis js/forms.js).
+/// Charge data/forms.json (généré par tools/extract_web_data.mjs depuis js/forms.js)
+/// ou data/implicit_forms.json (surfaces implicites, propres à la version C++).
 std::vector<Form> loadForms(const std::string& path);
 
 /**

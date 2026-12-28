@@ -35,6 +35,26 @@ champ, sans compiler : les caractères concernés sont soulignés en rouge, et l
 s'affiche dessous (« position 8 : fonction inconnue « sqr » »). L'ancienne surface reste
 affichée en attendant.
 
+## Surfaces implicites
+
+Le système de coordonnées **Implicite** dessine une surface f(x, y, z) = 0, écrite dans la même
+notation (`sxcy+sycz+szcx` pour un gyroïde). Un compute shader (`shaders/implicit.comp.glsl`)
+évalue f sur une grille de la boîte [-b, b]³, puis construit le maillage par Surface Nets, une
+variante de marching cubes sans table : un sommet par cube traversé, un quadrilatère par arête
+traversée. Les sommets sont partagés, ce qui donne un maillage fermé quand la surface tient dans
+la boîte. Il reste sur le GPU et passe par le même vertex shader que les autres surfaces : shaders
+couleur, symétrie, déformation et export OBJ/STL fonctionnent tels quels.
+
+- **Boîte** et **Résolution** (cubes par côté, de 16 à 256) se règlent dans le panneau. Le
+  maillage n'est recalculé que si un réglage change, ou à chaque image si f dépend de t (environ
+  7 ms en 128³ sur une carte graphique Intel intégrée, Alder Lake).
+- Dix surfaces prédéfinies (`data/implicit_forms.json`) : sphère, tore, cœur, gyroïde, Schwarz P,
+  tanglecube, gouttes animées…
+- Pour les shaders couleur, u et v sont la longitude et la latitude du point autour de l'axe z.
+- Le mode marche, qui suit une grille u × v, n'est pas disponible pour ces surfaces.
+- Dans les scènes, la surface implicite est enregistrée dans `surfaceCpp`. La version web voit
+  alors une scène cartésienne, avec les équations X, Y, Z d'avant.
+
 ## Shaders couleur
 
 Les 226 shaders de la version web sont repris tels quels (`data/fragment_shaders.json`).
@@ -139,13 +159,16 @@ ctest --test-dir build --output-on-failure
   doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
 - `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés.
 - `scene` : lecture et aller-retour sans perte des 11 scènes d'exemple, historique.
+- `implicit` : chaque surface implicite prédéfinie se maille sur le GPU ; la sphère et le tore
+  sont fermés, orientés de façon cohérente et de caractéristique d'Euler 2 et 0 ; normales,
+  symétrie et erreurs de notation.
 - `walk` : le marcheur sur des surfaces analytiques (coutures du tore et du ruban de Möbius,
   géodésique sur la sphère, rail qui boucle, saut, bords, trace, surface animée).
 - `gpu_export` : les scènes d'exemple compilent, la relecture GPU donne le bon maillage
   (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
   les images envoyées (vérifié avec ffprobe).
 
-L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces six
+L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces sept
 suites à chaque push qui modifie `surface-cpp/` ou `.gitlab-ci.yml`, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
 `gpu_export` y tournent avec le rendu logiciel de Mesa (llvmpipe) dans un serveur X virtuel.
 Pour reproduire ces conditions en local :
@@ -180,7 +203,7 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 ## Avancement
 
 1. ✅ Squelette : fenêtre, ImGui, caméra orbitale, surface 100 % GPU
-2. ✅ Analyseur de la notation abrégée (erreurs situées), 3 systèmes de coordonnées, 50 formes prédéfinies
+2. ✅ Analyseur de la notation abrégée (erreurs situées), 3 systèmes de coordonnées et les surfaces implicites, 60 formes prédéfinies
 3. ✅ Shaders de couleur, éclairage, éditeur GLSL avec erreurs à la ligne
 4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
 5. ✅ Scènes JSON (compatibles web), export OBJ/STL, historique, vidéo, rotation automatique

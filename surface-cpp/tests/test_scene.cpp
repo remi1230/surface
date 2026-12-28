@@ -57,6 +57,25 @@ int main() {
 		CHECK(m2.camera && m2.camera->radius == 42.0f && m2.camera->upVector.z == 1.0f);
 	}
 
+	// ---- Surface implicite : dans surfaceCpp, le web voit une scène cartésienne ----
+	{
+		SurfaceParams p; ShadingParams s; SceneMeta m;
+		p.coordsType = CoordsType::Implicit;
+		p.textInputImplicit = "sxcy+sycz+szcx"; p.implicitBound = 6.5f; p.implicitResolution = 160;
+		const json j = sceneToJson(p, s, m);
+		CHECK(j["coordsType"] == "cartesian");
+		CHECK(j["surfaceCpp"]["implicit"]["active"] == true);
+		SurfaceParams p2; ShadingParams s2; SceneMeta m2;
+		applySceneJson(j, p2, s2, m2);
+		CHECK(p2.coordsType == CoordsType::Implicit && p2.textInputImplicit == "sxcy+sycz+szcx");
+		CHECK(p2.implicitBound == 6.5f && p2.implicitResolution == 160);
+		// Une scène non implicite garde son système.
+		p.coordsType = CoordsType::Spheric;
+		SurfaceParams p3; ShadingParams s3; SceneMeta m3;
+		applySceneJson(sceneToJson(p, s, m), p3, s3, m3);
+		CHECK(p3.coordsType == CoordsType::Spheric);
+	}
+
 	// ---- uvToXy ----
 	{
 		SurfaceParams p;

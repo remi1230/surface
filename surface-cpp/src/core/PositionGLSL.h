@@ -7,7 +7,7 @@
 #include "core/Params.h"
 
 /// Champ d'équation du panneau, pour situer une erreur de notation.
-enum class EquationField { X, Y, Z, Alpha, Beta, Theta, MacroX, MacroY, Deformation, NormalAlpha, NormalBeta };
+enum class EquationField { X, Y, Z, Alpha, Beta, Theta, MacroX, MacroY, Deformation, NormalAlpha, NormalBeta, Implicit };
 
 /// Erreur de notation dans un champ (une erreur dans une macro est rattachée au champ de la macro).
 struct EquationError {
@@ -28,6 +28,13 @@ std::string describeEquationError(const EquationError& e);
  * Un champ invalide vaut 0.0 dans le code et son erreur est ajoutée à `errors`.
  */
 std::string buildPositionGLSL(const SurfaceParams& params, std::vector<EquationError>* errors = nullptr);
+
+/**
+ * Expression GLSL de f(x, y, z) pour une surface implicite (champ textInputImplicit),
+ * évaluée par le compute shader de ImplicitMesher. "0.0" si le champ est invalide
+ * (l'erreur est ajoutée à `errors`).
+ */
+std::string buildImplicitGLSL(const SurfaceParams& params, std::vector<EquationError>* errors = nullptr);
 
 /**
  * Rotation utilisateur de la normale de déformation (buildNormalRotationGLSL) :

@@ -19,6 +19,7 @@ enum class ExprContext {
 	Rotation,         ///< rotations alpha, beta, theta (après x, y, z)
 	Deformation,      ///< équation de déformation (computeDeformation)
 	NormalRotation,   ///< rotation de la normale de déformation (main)
+	Implicit,         ///< surface implicite f(x, y, z) (compute shader ; puissances : ipow)
 	Any,              ///< toutes les variables (tests, aperçu)
 };
 

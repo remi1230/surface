@@ -123,6 +123,8 @@ bool App::init() {
 	// Catalogue des formes ; on démarre sur celle marquée `start`, comme la version web.
 	try {
 		forms_ = loadForms(std::string(SURFACE_DATA_DIR) + "/forms.json");
+		const std::vector<Form> implicitForms = loadForms(std::string(SURFACE_DATA_DIR) + "/implicit_forms.json");
+		forms_.insert(forms_.end(), implicitForms.begin(), implicitForms.end());
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
@@ -561,7 +563,8 @@ void App::drawInterface(bool recording) {
 	PanelInfo info{forms_, currentForm_, surface_->error(), surface_->equationErrors(), surface_->positionCode(), shaders_,
 		surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
 		surface_->positionOverride().has_value(), importedName_, travelling_.active, walking_,
-		recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate};
+		recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate,
+		surface_->implicitTriangles(), surface_->implicitLimit()};
 	PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
 	if (actions.toggleUvToXy) {
 		sceneMeta_.uvToXy = !sceneMeta_.uvToXy;

@@ -68,6 +68,7 @@ const char* equationFieldName(EquationField field) {
 	case EquationField::Deformation: return "Déformation";
 	case EquationField::NormalAlpha: return "Alpha normale";
 	case EquationField::NormalBeta: return "Beta normale";
+	case EquationField::Implicit: return "Implicite";
 	}
 	return "";
 }
@@ -88,6 +89,10 @@ std::string buildPositionGLSL(const SurfaceParams& params, std::vector<EquationE
 		"\n\tfloat theta = " + glsl(params.textInputTheta, "0.0", EquationField::Theta, ExprContext::Rotation) + ";\n";
 
 	switch (params.coordsType) {
+	case CoordsType::Implicit:
+		// Les sommets viennent du compute shader (ImplicitMesher) : computePosition ne sert pas.
+		return "\n\toutPos = vec3(0.0);\n";
+
 	case CoordsType::Spheric:
 		// Comme la version web : l'équation Z pilote la rotation Z, l'équation Y la rotation Y.
 		return
@@ -121,6 +126,10 @@ std::string buildPositionGLSL(const SurfaceParams& params, std::vector<EquationE
 			"\n\tfloat x = px; float y = py; float z = pz;"
 			+ rotations + kSecondaryRotations;
 	}
+}
+
+std::string buildImplicitGLSL(const SurfaceParams& params, std::vector<EquationError>* errors) {
+	return translateField(params, params.textInputImplicit, EquationField::Implicit, ExprContext::Implicit, errors);
 }
 
 std::string buildNormalRotationGLSL(const SurfaceParams& params, std::vector<EquationError>* errors) {

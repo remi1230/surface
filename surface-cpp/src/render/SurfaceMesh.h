@@ -12,6 +12,7 @@
 #include "core/PositionGLSL.h"
 #include "core/Params.h"
 #include "gl/ShaderProgram.h"
+#include "render/ImplicitMesher.h"
 
 class OrbitCamera;
 
@@ -62,6 +63,12 @@ public:
 	bool setImportedMesh(const SurfaceParams& params, const ImportedGrid& grid);
 	void clearImportedMesh(const SurfaceParams& params);
 	bool importedMode() const { return imported_; }
+
+	/// Surface implicite affichée (système Implicite, sans maillage importé).
+	bool implicitMode(const SurfaceParams& params) const { return params.coordsType == CoordsType::Implicit && !imported_; }
+	/// Triangles du maillage implicite, et message s'il a atteint sa taille maximale.
+	uint32_t implicitTriangles() const { return implicit_.indexCount() / 3; }
+	const std::string& implicitLimit() const { return implicit_.limitMessage(); }
 
 	/// Texte d'éditeur correspondant à une entrée stockée.
 	std::string editorSourceFor(const std::string& entry);
@@ -135,6 +142,9 @@ private:
 	size_t probeCapacity_ = 0;
 
 	bool imported_ = false;
+	ImplicitMesher implicit_;
+	std::string implicitTemplate_;   ///< implicit.comp.glsl, inclusions résolues
+	GLuint implicitVao_ = 0;         ///< VAO dont le buffer d'indices est celui du maillage implicite
 	GLuint importBuffers_[2] = {0, 0};   ///< SSBO positions et normales du maillage importé
 
 	GLuint vao_ = 0;

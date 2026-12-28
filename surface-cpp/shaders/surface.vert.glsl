@@ -45,9 +45,10 @@ out vec3 vNormal;
 out vec2 vUV;
 out vec2 vUVParams;
 
-#ifdef IMPORTED_MESH
+#if defined(IMPORTED_MESH) || defined(IMPLICIT_MESH)
 // Maillage importé (createImportVertexShader) : positions et normales lues dans le fichier,
 // envoyées une fois au GPU ; le sommet gl_VertexID est (i, j) dans la grille.
+// Surface implicite : sommets produits par le compute shader (ImplicitMesher), sans grille.
 layout(std430, binding = 0) readonly buffer ImportedPositions { float importedPositions[]; };
 layout(std430, binding = 1) readonly buffer ImportedNormals { float importedNormals[]; };
 #endif
@@ -212,7 +213,13 @@ float computeDeformation(float u, float v, vec3 pos, vec3 norm) {
 
 void main() {
 	int row = int(uStepsV) + 1;
-#ifdef PROBE_POINTS
+#if defined(IMPLICIT_MESH)
+	// Pas de grille : le sommet gl_VertexID est un indice du maillage implicite.
+	float i = 0.0;
+	float j = 0.0;
+	position = symmetryCopy(gl_InstanceID);
+	int vertexId = gl_VertexID;
+#elif defined(PROBE_POINTS)
 	// Relecture de points (probePoints) : indices (i, j) fournis par le CPU, première copie.
 	float i = probeIndices[2 * gl_VertexID];
 	float j = probeIndices[2 * gl_VertexID + 1];
@@ -229,7 +236,22 @@ void main() {
 	float u = uMinU + i * uStepU;
 	float v = uMinV + j * uStepV;
 
-#ifdef IMPORTED_MESH
+#if defined(IMPLICIT_MESH)
+	int base = 3 * vertexId;
+	vec3 pos = vec3(importedPositions[base], importedPositions[base + 1], importedPositions[base + 2]);
+	vec3 normal = vec3(importedNormals[base], importedNormals[base + 1], importedNormals[base + 2]);
+	// u, v : longitude et latitude autour de l'axe z (pour les shaders couleur et la déformation).
+	u = atan(pos.y, pos.x);
+	v = atan(pos.z, length(pos.xy));
+	// Symétrie : la normale suit la rotation de la copie.
+	vec3 tip = applySymmetry(pos + normal);
+	pos = applySymmetry(pos);
+	normal = normalize(tip - pos);
+	if (any(isnan(normal)) || any(isinf(normal))) {
+		float posLen = length(pos);
+		normal = posLen > 0.001 ? pos / posLen : vec3(0.0, 1.0, 0.0);
+	}
+#elif defined(IMPORTED_MESH)
 	int base = 3 * vertexId;
 	vec3 pos = vec3(importedPositions[base], importedPositions[base + 1], importedPositions[base + 2]);
 	vec3 normal = normalize(vec3(importedNormals[base], importedNormals[base + 1], importedNormals[base + 2]));
@@ -278,6 +300,10 @@ void main() {
 	vWorldPosition = (world * vec4(finalPosition, 1.0)).xyz;
 	vPosition = finalPosition;
 	vNormal = normalize((world * vec4(normal, 0.0)).xyz);
+#if defined(IMPLICIT_MESH)
+	vUV = vec2(u / 6.28318530717958 + 0.5, v / 3.14159265358979 + 0.5);
+#else
 	vUV = vec2(i / uStepsU, j / uStepsV);
+#endif
 	vUVParams = vec2(u, v);
 }

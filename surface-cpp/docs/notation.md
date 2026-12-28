@@ -58,6 +58,12 @@ précède : `2u**2` donne `2.0*pow(u, 2.0)`.
 Une variable utilisée hors de son champ est signalée avant la compilation : « « x » n'est
 pas disponible ici, seulement dans… ».
 
+Les fonctions de déformation (`m`, `o`, `b`, `a`, `ce`, `se`, `cp`, `tube`, et `ù`) lisent
+la position du point au moment de la déformation. Dans X, Y, Z, elles ne vaudraient qu'une
+constante : elles y sont refusées (« « o » est une fonction de déformation : elle n'a pas de
+sens dans les équations X, Y, Z »). Dans les rotations, elles restent acceptées, comme sur le
+web, et valent une constante.
+
 ## Erreurs signalées
 
 Quelques exemples (la position compte les caractères à partir de 1) :

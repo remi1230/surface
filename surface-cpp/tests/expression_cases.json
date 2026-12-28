@@ -760,6 +760,36 @@
 			"input": "pn+kw",
 			"context": "position",
 			"glsl": "p*n+k*w"
+		},
+		{
+			"input": "2cucv+o",
+			"context": "position",
+			"error": "« o » est une fonction de déformation : elle n'a pas de sens dans les équations X, Y, Z"
+		},
+		{
+			"input": "2cucv+o",
+			"context": "deformation",
+			"glsl": "2.0*cos(u)*cos(v)+o()"
+		},
+		{
+			"input": "u+m(.5)",
+			"context": "position",
+			"error": "« m » est une fonction de déformation : elle n'a pas de sens dans les équations X, Y, Z"
+		},
+		{
+			"input": "ce(2)v",
+			"context": "position",
+			"error": "« ce » est une fonction de déformation : elle n'a pas de sens dans les équations X, Y, Z"
+		},
+		{
+			"input": ".5ù",
+			"context": "position",
+			"error": "« ù » (3m(.5)ct) utilise la fonction de déformation m : il n'a pas de sens dans les équations X, Y, Z"
+		},
+		{
+			"input": "a(u/(3+2/3))+pi/(2**0.5)",
+			"context": "rotation",
+			"glsl": "a(u/(3.0+2.0/3.0))+3.14159265358979/(pow(2.0, 0.5))"
 		}
 	],
 	"macros": [

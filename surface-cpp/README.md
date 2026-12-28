@@ -171,7 +171,7 @@ de ces parties côté web, il suffit de relancer `node tools/extract_web_data.mj
 ## Avancement
 
 1. ✅ Squelette : fenêtre, ImGui, caméra orbitale, surface 100 % GPU
-2. ✅ Analyseur de la notation abrégée (erreurs situées), 3 systèmes de coordonnées, 51 formes prédéfinies
+2. ✅ Analyseur de la notation abrégée (erreurs situées), 3 systèmes de coordonnées, 50 formes prédéfinies
 3. ✅ Shaders de couleur, éclairage, éditeur GLSL avec erreurs à la ligne
 4. ✅ Transformations, symétrisation, blender, vagues, déformation et son éditeur
 5. ✅ Scènes JSON (compatibles web), export OBJ/STL, historique, vidéo, rotation automatique

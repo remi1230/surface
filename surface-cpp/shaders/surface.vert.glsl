@@ -68,6 +68,11 @@ vec3 position;
 // POSITION POUR UN (u, v) DONNÉ — le code des équations est injecté ici
 // ============================================================
 vec3 computePosition(float u, float v, float i, float j) {
+	// Globales des fonctions de déformation (m, o, a...) : elles ne sont renseignées qu'après,
+	// pour la déformation. Remises à zéro comme le fait WebGL : sinon une rotation qui les
+	// utilise lit une valeur indéfinie et peut envoyer les sommets à l'infini.
+	gx = gy = gz = gu = gv = gxN = gyN = gzN = 0.0;
+
 	// Variables auxiliaires de la version web (parité de la grille)
 	float d = mod(j, 2.0) == 0.0 ? -1.0 : 1.0;
 	float k = mod(i, 2.0) == 0.0 ? -1.0 : 1.0;

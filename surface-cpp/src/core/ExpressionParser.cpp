@@ -49,6 +49,13 @@ const FuncInfo kFunctions[] = {
 	{"l", arities({1}), "log"},
 };
 
+/// Fonctions de déformation : elles lisent gx, gy, gz (ou gu, gv, gxN...), qui ne valent
+/// la position qu'au moment de la déformation ; dans X, Y, Z elles ne donnent qu'une constante.
+bool isDeformationFunction(std::string_view name) {
+	for (std::string_view f : {"m", "o", "b", "a", "ce", "se", "cp", "tube"}) if (name == f) return true;
+	return false;
+}
+
 const FuncInfo* findFunction(std::string_view name) {
 	for (const FuncInfo& f : kFunctions) if (f.name == name) return &f;
 	return nullptr;
@@ -574,7 +581,10 @@ private:
 		const Token& t = next();
 		switch (t.type) {
 		case Tok::Number: return Item::word(numberGLSL(t.text));
-		case Tok::MacroU: return Item::unit("3.0*m(.5)*cos(t)");   // ù = 3m(.5)ct, collé à ses voisins
+		case Tok::MacroU:   // ù = 3m(.5)ct, collé à ses voisins
+			if (context_ == ExprContext::Position)
+				fail(t, "« ù » (3m(.5)ct) utilise la fonction de déformation m : il n'a pas de sens dans les équations X, Y, Z");
+			return Item::unit("3.0*m(.5)*cos(t)");
 		case Tok::Func: return parseCall(t);
 		case Tok::LParen: {
 			if (at(Tok::RParen)) fail(peek(), "parenthèses vides");
@@ -602,6 +612,7 @@ private:
 
 	Item parseCall(const Token& name) {
 		const FuncInfo* f = findFunction(name.text);
+		checkDeformationFunction(name, name.text);
 		const Token& open = next();   // le lexer garantit la parenthèse
 		std::vector<std::string> args;
 		if (!at(Tok::RParen)) {
@@ -629,6 +640,11 @@ private:
 		return Item::call(std::string(emitted) + "(" + join(args, ",") + ")");
 	}
 
+	void checkDeformationFunction(const Token& t, std::string_view name) const {
+		if (context_ == ExprContext::Position && isDeformationFunction(name))
+			fail(t, quote(name) + " est une fonction de déformation : elle n'a pas de sens dans les équations X, Y, Z");
+	}
+
 	void checkVariable(const Token& t) const {
 		if (context_ == ExprContext::Any) return;
 		const VarInfo* v = findVariable(t.text);
@@ -645,7 +661,10 @@ private:
 			return Item::word("h(x,y,z)");
 		}
 		if (n == "c" || n == "s") return parseShorthand(t);
-		if (n == "a" || n == "b" || n == "m" || n == "o") return Item::word(n + "()");   // m seul : m()
+		if (n == "a" || n == "b" || n == "m" || n == "o") {   // m seul : m()
+			checkDeformationFunction(t, n);
+			return Item::word(n + "()");
+		}
 		if (findFunction(n)) fail(t, quote(n) + " s'utilise avec des parenthèses : " + n + "(…)");
 		if (findVariable(n)) {
 			checkVariable(t);

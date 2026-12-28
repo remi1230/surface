@@ -896,26 +896,6 @@
 		}
 	},
 	{
-		"text": "Spiral penta curve",
-		"typeCoords": "spheric",
-		"udef": 3.141592653589793,
-		"vdef": 3.141592653589793,
-		"stepsU": 256,
-		"stepsV": 1.25,
-		"fx": "u",
-		"fy": "pi/4",
-		"fz": "2(u+v)",
-		"alpha": "a(u/(3+2/3))+pi/(2**0.5)",
-		"check": false,
-		"orient": {
-			"distance": 15,
-			"axis": "Y",
-			"direction": 1,
-			"alpha": 0.7853981633974483,
-			"beta": -0.39269908169872414
-		}
-	},
-	{
 		"text": "Twisted weathercock",
 		"typeCoords": "spheric",
 		"udef": 1.5707963267948966,

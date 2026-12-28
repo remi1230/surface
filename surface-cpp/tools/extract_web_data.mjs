@@ -62,6 +62,9 @@ write('shaders/utils.glsl',
 // ---------------------------------------------------------------- catalogue des formes
 const formsCtx = { Math };
 vm.runInNewContext(read('js/forms.js') + '\nthis.__forms = formsToselect;', formsCtx);
+// « Spiral penta curve » a un nombre de pas fractionnaire (stepsV : 5/4) que le portage arrondit
+// à 1 : la courbe n'a plus de surface. Elle n'est pas reprise.
+formsCtx.__forms = formsCtx.__forms.filter((f) => f.text !== 'Spiral penta curve');
 write('data/forms.json', JSON.stringify(formsCtx.__forms, null, '\t') + '\n');
 
 // ---------------------------------------------------------------- cas de test du transpileur

@@ -4,10 +4,14 @@
 //     parcourue une fois dans chaque sens), de caractéristique d'Euler 2 et 0, et ses normales
 //     pointent vers l'extérieur ;
 //   - les sommets restent dans la boîte, la symétrie multiplie le maillage, une erreur de
-//     notation est signalée dans le champ implicite.
+//     notation est signalée dans le champ implicite ;
+//   - chaque shader couleur compile sur la sphère implicite, en maillage comme en lancer de
+//     rayons ; chaque forme compile en lancer de rayons, et la sphère couvre les mêmes pixels,
+//     à la même profondeur, que son maillage.
 
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <map>
 #include <utility>
 
@@ -121,6 +125,84 @@ int main() {
 				mesh.captureGeometry(sym, shading, view, camera, doubled, error);
 				check(doubled.indices.size() == 2 * g.indices.size(), "Sphère : symétrie ×2");
 			}
+		}
+
+		// ---- Lancer de rayons ----
+		for (const Form& form : forms) {
+			applyForm(form, params);
+			params.implicitRayMarch = true;
+			check(mesh.rebuild(params), form.text + " : lancer de rayons " + mesh.error());
+		}
+		// Tous les shaders couleur compilent sur la sphère implicite, en maillage (u, v calculés
+		// par fragment) comme en lancer de rayons.
+		for (const Form& form : forms) if (form.text == "Sphère") applyForm(form, params);
+		for (bool ray : {false, true}) {
+			params.implicitRayMarch = ray;
+			int shaderFailures = 0;
+			for (const auto& entry : shaders) {
+				if (!mesh.setFragmentSource(params, mesh.editorSourceFor(entry.entry))) {
+					++shaderFailures;
+					std::printf("    shader « %s » : %s\n", entry.name.c_str(),
+						mesh.fragmentErrors().empty() ? mesh.error().c_str() : mesh.fragmentErrors().front().message.c_str());
+				}
+			}
+			check(shaderFailures == 0, std::to_string(shaderFailures) + " shader(s) couleur refusé(s) en " + (ray ? "lancer de rayons" : "maillage"));
+		}
+		mesh.setFragmentSource(params, mesh.editorSourceFor(shaders.at(0).entry));
+
+		// La sphère rendue par les deux méthodes couvre les mêmes pixels, à la même profondeur.
+		{
+			const int size = 256;
+			GLuint fbo, color, depth;
+			glGenFramebuffers(1, &fbo);
+			glGenRenderbuffers(1, &color);
+			glGenRenderbuffers(1, &depth);
+			glBindRenderbuffer(GL_RENDERBUFFER, color);
+			glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, size, size);
+			glBindRenderbuffer(GL_RENDERBUFFER, depth);
+			glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT32F, size, size);
+			glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, color);
+			glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, depth);
+			glViewport(0, 0, size, size);
+			glEnable(GL_DEPTH_TEST);
+			for (const Form& form : forms) if (form.text == "Sphère") camera.viewOnAxis(form.orient);
+
+			auto render = [&](bool ray, std::vector<unsigned char>& alpha, std::vector<float>& depthValues) {
+				params.implicitRayMarch = ray;
+				params.implicitResolution = 192;
+				mesh.rebuild(params);
+				glClearColor(0, 0, 0, 0);
+				glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+				mesh.draw(params, shading, view, camera, camera.projection(1.0f));
+				std::vector<unsigned char> rgba(size_t(size) * size * 4);
+				glReadPixels(0, 0, size, size, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+				depthValues.resize(size_t(size) * size);
+				glReadPixels(0, 0, size, size, GL_DEPTH_COMPONENT, GL_FLOAT, depthValues.data());
+				alpha.resize(size_t(size) * size);
+				for (size_t k = 0; k < alpha.size(); ++k) alpha[k] = rgba[4 * k + 3] > 127;
+			};
+			std::vector<unsigned char> meshAlpha, rayAlpha;
+			std::vector<float> meshDepth, rayDepth;
+			render(false, meshAlpha, meshDepth);
+			render(true, rayAlpha, rayDepth);
+			size_t both = 0, either = 0, compared = 0;
+			double depthError = 0.0;
+			for (size_t k = 0; k < meshAlpha.size(); ++k) {
+				both += meshAlpha[k] && rayAlpha[k];
+				either += meshAlpha[k] || rayAlpha[k];
+				if (meshAlpha[k] && rayAlpha[k]) { depthError = std::max(depthError, double(std::abs(meshDepth[k] - rayDepth[k]))); ++compared; }
+			}
+			const double overlap = either ? double(both) / double(either) : 0.0;
+			std::printf("Sphère : maillage et rayons couvrent %.2f %% des mêmes pixels (%zu), écart de profondeur %.2e\n",
+				100.0 * overlap, either, depthError);
+			check(either > 2000 && overlap > 0.98, "Sphère : même silhouette en maillage et en lancer de rayons");
+			check(depthError < 2e-3, "Sphère : même profondeur en maillage et en lancer de rayons");
+			glBindFramebuffer(GL_FRAMEBUFFER, 0);
+			glDeleteFramebuffers(1, &fbo);
+			glDeleteRenderbuffers(1, &color);
+			glDeleteRenderbuffers(1, &depth);
+			params.implicitRayMarch = false;
 		}
 
 		// Erreur de notation : signalée dans le champ implicite, rien n'est compilé.

@@ -24,6 +24,11 @@ public:
 	bool build(const std::string& vertexSrc, const std::string& fragmentSrc,
 		const std::vector<const char*>& feedbackVaryings = {});
 
+	/// Variante à plusieurs fragment shaders liés ensemble (fonctions et globales partagées) ;
+	/// en cas d'échec de compilation, `failedFragment()` donne l'indice du fautif.
+	bool build(const std::string& vertexSrc, const std::vector<std::string>& fragmentSrcs);
+	int failedFragment() const { return failedFragment_; }
+
 	/// Programme de calcul (compute shader seul) ; même comportement en cas d'échec.
 	bool buildCompute(const std::string& computeSrc);
 
@@ -51,6 +56,7 @@ private:
 	GLuint program_ = 0;
 	std::string lastError_;
 	Stage failedStage_ = Stage::None;
+	int failedFragment_ = -1;
 	std::string failedLog_;
 	std::unordered_map<std::string, GLint> locations_;
 };

@@ -32,8 +32,17 @@ precision highp float;
 in vec3 vPosition;
 in vec3 vWorldPosition;
 in vec3 vNormal;
+#ifdef IMPLICIT_MESH
+// Maillage implicite : u, v (longitude et latitude autour de z) se calculent ici depuis la
+// position avant symétrie. Interpolés depuis les sommets, ils balaieraient tout [-π, π] sur
+// les triangles du méridien où atan passe de +π à -π (couture).
+in vec3 vImplicitPos;
+vec2 vUV;
+vec2 vUVParams;
+#else
 in vec2 vUV;
 in vec2 vUVParams;
+#endif
 
 // Coordonnées sphériques du fragment courant : x=rayon, y=latitude, z=azimut (y-up).
 vec3 vSpherePos;
@@ -78,6 +87,10 @@ uniform float U;
 //@USER_FUNCTIONS@
 
 void main() {
+#ifdef IMPLICIT_MESH
+	vUVParams = vec2(atan(vImplicitPos.y, vImplicitPos.x), atan(vImplicitPos.z, length(vImplicitPos.xy)));
+	vUV = vec2(vUVParams.x / 6.28318530717958 + 0.5, vUVParams.y / 3.14159265358979 + 0.5);
+#endif
 	vSpherePos = vec3(length(vPosition), atan(vPosition.y, length(vPosition.xz)), atan(vPosition.z, vPosition.x));
 	// Coordonnées paramétriques du fragment courant, exposées au code couleur.
 	float u = vUVParams.x;

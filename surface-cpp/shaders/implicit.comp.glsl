@@ -72,6 +72,20 @@ void main() {
 
 #elif defined(PASS_CELLS)
 
+/// Point de passage sur l'arête [pa, pb] (fa, fb de signes opposés), en fraction de l'arête :
+/// quelques dichotomies sur f lui-même, puis une interpolation linéaire dans l'intervalle
+/// restant. L'interpolation seule se trompe quand f s'annule mal (cœur : racine triple).
+float crossing(vec3 pa, vec3 pb, float fa, float fb) {
+	float lo = 0.0, hi = 1.0;
+	bool loInside = fa < 0.0;
+	for (int i = 0; i < 6; ++i) {
+		float mid = 0.5 * (lo + hi);
+		float fm = field(mix(pa, pb, mid));
+		if ((fm < 0.0) == loInside) { lo = mid; fa = fm; } else { hi = mid; fb = fm; }
+	}
+	return mix(lo, hi, clamp(fa / (fa - fb), 0.0, 1.0));
+}
+
 void main() {
 	ivec3 c = ivec3(gl_GlobalInvocationID);
 	if (any(greaterThanEqual(c, ivec3(uRes)))) return;
@@ -93,17 +107,17 @@ void main() {
 				int other = k | (1 << axis);
 				if (other == k) continue;   // chaque arête une fois, depuis son coin bas
 				if ((f[k] < 0.0) == (f[other] < 0.0)) continue;
-				float s = f[k] / (f[k] - f[other]);
 				vec3 a = vec3(k & 1, (k >> 1) & 1, (k >> 2) & 1);
 				vec3 b = vec3(other & 1, (other >> 1) & 1, (other >> 2) & 1);
-				sum += mix(a, b, clamp(s, 0.0, 1.0));
+				float s = crossing(gridPoint(c) + a * cellSize(), gridPoint(c) + b * cellSize(), f[k], f[other]);
+				sum += mix(a, b, s);
 				count++;
 			}
 		}
 		vec3 p = gridPoint(c) + (sum / float(count)) * cellSize();
 
-		// Normale : gradient de f par différences centrées.
-		float h = 0.25 * cellSize();
+		// Normale : gradient de f par différences centrées, au même pas que le lancer de rayons.
+		float h = max(1e-4, 1e-3 * uBound);
 		vec3 grad = vec3(
 			field(p + vec3(h, 0.0, 0.0)) - field(p - vec3(h, 0.0, 0.0)),
 			field(p + vec3(0.0, h, 0.0)) - field(p - vec3(0.0, h, 0.0)),

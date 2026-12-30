@@ -44,6 +44,9 @@ out vec3 vWorldPosition;
 out vec3 vNormal;
 out vec2 vUV;
 out vec2 vUVParams;
+#ifdef IMPLICIT_MESH
+out vec3 vImplicitPos;   // position avant symétrie : u, v se calculent par fragment
+#endif
 
 #if defined(IMPORTED_MESH) || defined(IMPLICIT_MESH)
 // Maillage importé (createImportVertexShader) : positions et normales lues dans le fichier,
@@ -243,6 +246,7 @@ void main() {
 	// u, v : longitude et latitude autour de l'axe z (pour les shaders couleur et la déformation).
 	u = atan(pos.y, pos.x);
 	v = atan(pos.z, length(pos.xy));
+	vImplicitPos = pos;
 	// Symétrie : la normale suit la rotation de la copie.
 	vec3 tip = applySymmetry(pos + normal);
 	pos = applySymmetry(pos);

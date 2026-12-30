@@ -50,7 +50,20 @@ couleur, symétrie, déformation et export OBJ/STL fonctionnent tels quels.
   7 ms en 128³ sur une carte graphique Intel intégrée, Alder Lake).
 - Dix surfaces prédéfinies (`data/implicit_forms.json`) : sphère, tore, cœur, gyroïde, Schwarz P,
   tanglecube, gouttes animées…
-- Pour les shaders couleur, u et v sont la longitude et la latitude du point autour de l'axe z.
+- **Rendu par lancer de rayons** (Rendu : Lancer de rayons) : chaque pixel cherche la surface le long
+  de son rayon dans la boîte (pas réguliers, puis dichotomie au changement de signe de f), avec la
+  normale du gradient et la profondeur exacte. Le rendu est sans facettes, quelle que soit la
+  finesse de la surface, et la coupe par la boîte est pleine. Le shader couleur de l'éditeur est
+  lié tel quel au programme (`shaders/raymarch.frag.glsl`). La symétrie et la déformation
+  restent propres au mode maillage, et l'export OBJ/STL passe toujours par le maillage.
+  « Pas du rayon » règle la finesse de la recherche : un détail plus fin qu'un pas peut être
+  manqué.
+- Pour les shaders couleur, u et v sont la longitude et la latitude du point autour de l'axe z,
+  calculées pour chaque pixel : pas de couture là où la longitude passe de +π à -π.
+- Les points du maillage sont placés par dichotomie sur f, pas par simple interpolation, et les
+  normales viennent du gradient de f. Là où ce gradient s'annule sur la surface (le cœur à
+  l'équateur, où f a une racine triple), un fin trait peut rester, en maillage comme en lancer
+  de rayons.
 - Le mode marche, qui suit une grille u × v, n'est pas disponible pour ces surfaces.
 - Dans les scènes, la surface implicite est enregistrée dans `surfaceCpp`. La version web voit
   alors une scène cartésienne, avec les équations X, Y, Z d'avant.
@@ -101,7 +114,9 @@ directement dans `~/Documents`.
 Les panneaux et les éditeurs de code peuvent être tirés hors de la fenêtre principale : ils
 deviennent de vraies fenêtres du système, que l'on peut placer sur un autre écran (et
 rattacher en les ramenant sur la fenêtre principale). Une fenêtre est toujours gardée
-entièrement sur l'écran où se trouve sa barre de titre, coin de redimensionnement compris ;
+entièrement sur l'écran où se trouve sa barre de titre, coin de redimensionnement compris, avec
+une marge : jamais de la taille de l'écran, que GNOME traiterait comme une fenêtre plein écran,
+barre de titre sous la barre du haut ;
 **Affichage > Ramener toutes les fenêtres** (Ctrl+Maj+R, utilisable même si une fenêtre
 masque le menu) les replace toutes, réduites, dans la fenêtre principale. Sous Wayland, GLFW ne sait pas placer
 les fenêtres et ImGui y désactive cette fonction : l'application passe donc par XWayland
@@ -166,7 +181,8 @@ ctest --test-dir build --output-on-failure
 - `scene` : lecture et aller-retour sans perte des 11 scènes d'exemple, historique.
 - `implicit` : chaque surface implicite prédéfinie se maille sur le GPU ; la sphère et le tore
   sont fermés, orientés de façon cohérente et de caractéristique d'Euler 2 et 0 ; normales,
-  symétrie et erreurs de notation.
+  symétrie et erreurs de notation. En lancer de rayons, chaque forme et les 226 shaders couleur
+  se compilent, et la sphère couvre les mêmes pixels, à la même profondeur, que son maillage.
 - `walk` : le marcheur sur des surfaces analytiques (coutures du tore et du ruban de Möbius,
   géodésique sur la sphère, rail qui boucle, saut, bords, trace, surface animée).
 - `gpu_export` : les scènes d'exemple compilent, la relecture GPU donne le bon maillage

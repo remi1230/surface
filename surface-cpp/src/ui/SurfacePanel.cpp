@@ -155,7 +155,8 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	keepTitleBarVisible();
 
 	const bool implicit = params.coordsType == CoordsType::Implicit && info.importedName.empty();
-	if (implicit) ImGui::Text("%.0f i/s  |  %u triangles  |  calcul 100 %% GPU", info.fps, info.implicitTriangles);
+	if (implicit && params.implicitRayMarch) ImGui::Text("%.0f i/s  |  lancer de rayons  |  calcul 100 %% GPU", info.fps);
+	else if (implicit) ImGui::Text("%.0f i/s  |  %u triangles  |  calcul 100 %% GPU", info.fps, info.implicitTriangles);
 	else ImGui::Text("%.0f i/s  |  %d sommets  |  calcul 100 %% GPU", info.fps, (params.stepsU + 1) * (params.stepsV + 1));
 	ImGui::Separator();
 
@@ -195,7 +196,22 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::TextDisabled("f < 0 à l'intérieur ; x, y, z, t, u et v (angles), A–M");
 		const SurfaceParams fromForm = formDefaults(info, params);
 		slider("Boîte", params.implicitBound, fromForm.implicitBound, 0.25f, 24.0f, "± %.2f");
-		sliderInt("Résolution", params.implicitResolution, fromForm.implicitResolution, 16, 256, "%d³");
+		int render = params.implicitRayMarch ? 1 : 0;
+		ImGui::TextUnformatted("Rendu");
+		ImGui::SameLine();
+		bool renderChanged = ImGui::RadioButton("Maillage", &render, 0);
+		ImGui::SameLine();
+		renderChanged |= ImGui::RadioButton("Lancer de rayons", &render, 1);
+		if (renderChanged) {
+			params.implicitRayMarch = render == 1;
+			actions.rebuildShader = true;
+		}
+		if (params.implicitRayMarch) {
+			sliderInt("Pas du rayon", params.implicitRaySteps, kDefaults.params.implicitRaySteps, 32, 1024);
+			ImGui::TextDisabled("Rendu exact ; symétrie et déformation en mode maillage seulement");
+		} else {
+			sliderInt("Résolution", params.implicitResolution, fromForm.implicitResolution, 16, 256, "%d³");
+		}
 		if (!info.implicitLimit.empty()) {
 			ImGui::PushStyleColor(ImGuiCol_Text, IM_COL32(255, 180, 90, 255));
 			ImGui::TextWrapped("%s", info.implicitLimit.c_str());

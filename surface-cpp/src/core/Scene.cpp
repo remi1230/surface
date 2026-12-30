@@ -106,6 +106,8 @@ json sceneToJson(const SurfaceParams& p, const ShadingParams& s, const SceneMeta
 		{"equation", p.textInputImplicit},
 		{"bound", p.implicitBound},
 		{"resolution", p.implicitResolution},
+		{"render", p.implicitRayMarch ? "raymarch" : "mesh"},
+		{"raySteps", p.implicitRaySteps},
 	};
 	if (meta.deformCode) cpp["deformCode"] = *meta.deformCode;
 	if (meta.geometryCode) cpp["geometryCode"] = *meta.geometryCode;
@@ -200,6 +202,8 @@ void applySceneJson(const json& j, SurfaceParams& p, ShadingParams& s, SceneMeta
 		readValue(im, "equation", p.textInputImplicit);
 		readValue(im, "bound", p.implicitBound);
 		readValue(im, "resolution", p.implicitResolution);
+		if (im.contains("render") && im["render"].is_string()) p.implicitRayMarch = im["render"] == "raymarch";
+		readValue(im, "raySteps", p.implicitRaySteps);
 		if (im.value("active", false)) p.coordsType = CoordsType::Implicit;
 	}
 	if (cpp.contains("geometryCode") && cpp["geometryCode"].is_string()) meta.geometryCode = cpp["geometryCode"].get<std::string>();

@@ -68,8 +68,8 @@ web, et valent une constante.
 
 ## Équation implicite
 
-Le système **Implicite** dessine la surface f(x, y, z) = 0 dans la boîte [-b, b]³ (voir le
-README). Son unique champ utilise la même notation, avec quelques différences :
+Le système **Implicite** dessine la surface f(x, y, z) = 0 dans la boîte [-b, b]³, par maillage
+ou par lancer de rayons (voir le README). Son unique champ utilise la même notation, avec quelques différences :
 
 - variables x, y, z, t, et u, v, qui donnent la longitude et la latitude du point autour de
   l'axe z ; R vaut la distance à l'origine ; les curseurs A–M, P, S, T, U sont disponibles ;

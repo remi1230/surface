@@ -62,6 +62,7 @@ int main() {
 		SurfaceParams p; ShadingParams s; SceneMeta m;
 		p.coordsType = CoordsType::Implicit;
 		p.textInputImplicit = "sxcy+sycz+szcx"; p.implicitBound = 6.5f; p.implicitResolution = 160;
+		p.implicitRayMarch = true; p.implicitRaySteps = 400;
 		const json j = sceneToJson(p, s, m);
 		CHECK(j["coordsType"] == "cartesian");
 		CHECK(j["surfaceCpp"]["implicit"]["active"] == true);
@@ -69,6 +70,7 @@ int main() {
 		applySceneJson(j, p2, s2, m2);
 		CHECK(p2.coordsType == CoordsType::Implicit && p2.textInputImplicit == "sxcy+sycz+szcx");
 		CHECK(p2.implicitBound == 6.5f && p2.implicitResolution == 160);
+		CHECK(p2.implicitRayMarch && p2.implicitRaySteps == 400);
 		// Une scène non implicite garde son système.
 		p.coordsType = CoordsType::Spheric;
 		SurfaceParams p3; ShadingParams s3; SceneMeta m3;

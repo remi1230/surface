@@ -60,6 +60,36 @@ bool ShaderProgram::build(const std::string& vertexSrc, const std::string& fragm
 	return link(prog);
 }
 
+bool ShaderProgram::build(const std::string& vertexSrc, const std::vector<std::string>& fragmentSrcs) {
+	std::string log;
+	failedFragment_ = -1;
+	GLuint vs = compileStage(GL_VERTEX_SHADER, vertexSrc, log);
+	if (!vs) {
+		failedStage_ = Stage::Vertex;
+		failedLog_ = log;
+		lastError_ = "[vertex] " + log;
+		return false;
+	}
+	std::vector<GLuint> shaders{vs};
+	for (size_t k = 0; k < fragmentSrcs.size(); ++k) {
+		GLuint fs = compileStage(GL_FRAGMENT_SHADER, fragmentSrcs[k], log);
+		if (!fs) {
+			for (GLuint s : shaders) glDeleteShader(s);
+			failedStage_ = Stage::Fragment;
+			failedFragment_ = int(k);
+			failedLog_ = log;
+			lastError_ = "[fragment] " + log;
+			return false;
+		}
+		shaders.push_back(fs);
+	}
+	GLuint prog = glCreateProgram();
+	for (GLuint s : shaders) glAttachShader(prog, s);
+	glLinkProgram(prog);
+	for (GLuint s : shaders) glDeleteShader(s);
+	return link(prog);
+}
+
 bool ShaderProgram::buildCompute(const std::string& computeSrc) {
 	std::string log;
 	GLuint cs = compileStage(GL_COMPUTE_SHADER, computeSrc, log);

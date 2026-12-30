@@ -48,6 +48,8 @@ struct SurfaceParams {
 	std::string textInputImplicit = "x²+y²+z²-4";
 	float implicitBound = 3.0f;    ///< Boîte de calcul [-b, b]³
 	int implicitResolution = 128;  ///< Cubes par côté de la boîte
+	bool implicitRayMarch = false; ///< Rendu par lancer de rayons (sinon maillage GPU)
+	int implicitRaySteps = 256;    ///< Pas de la recherche le long de chaque rayon
 
 	/// Coefficients du domaine uv pour les shaders de couleur (glo.uvCoeff / uvParamsCoeff).
 	glm::vec2 uvCoeff{1.0f};

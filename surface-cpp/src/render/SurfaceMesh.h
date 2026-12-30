@@ -66,6 +66,8 @@ public:
 
 	/// Surface implicite affichée (système Implicite, sans maillage importé).
 	bool implicitMode(const SurfaceParams& params) const { return params.coordsType == CoordsType::Implicit && !imported_; }
+	/// Surface implicite rendue par lancer de rayons (le maillage reste calculé pour l'export).
+	bool rayMarchMode(const SurfaceParams& params) const { return implicitMode(params) && params.implicitRayMarch; }
 	/// Triangles du maillage implicite, et message s'il a atteint sa taille maximale.
 	uint32_t implicitTriangles() const { return implicit_.indexCount() / 3; }
 	const std::string& implicitLimit() const { return implicit_.limitMessage(); }
@@ -145,6 +147,9 @@ private:
 	ImplicitMesher implicit_;
 	std::string implicitTemplate_;   ///< implicit.comp.glsl, inclusions résolues
 	GLuint implicitVao_ = 0;         ///< VAO dont le buffer d'indices est celui du maillage implicite
+	ShaderProgram rayProgram_;       ///< Lancer de rayons : raymarch.frag.glsl lié au shader couleur
+	std::string rayVertexTemplate_;
+	std::string rayFragmentTemplate_;
 	GLuint importBuffers_[2] = {0, 0};   ///< SSBO positions et normales du maillage importé
 
 	GLuint vao_ = 0;

@@ -22,7 +22,8 @@ inline void requestGatherWindows() { gatherWindowsFrames() = 2; }
  * ensemble, c'est leur fenêtre hôte qui porte la barre d'onglets et la position.
  * Avec les fenêtres détachables (multi-viewports), la référence est l'écran où se trouve
  * la barre de titre (et non la fenêtre principale) : la fenêtre doit y tenir entièrement,
- * barre de titre et coin de redimensionnement compris, et ne pas dépasser sa taille.
+ * barre de titre et coin de redimensionnement compris, avec une marge (jamais de la taille
+ * de l'écran).
  */
 inline void keepTitleBarVisible() {
 	ImGuiWindow* window = ImGui::GetCurrentWindow();
@@ -75,5 +76,15 @@ inline void keepTitleBarVisible() {
 		if (dx * dx + dy * dy < nearestDistance) { nearestDistance = dx * dx + dy * dy; nearest = m; }
 	}
 	const int m = chosen >= 0 ? chosen : nearest;
-	clampInto(monitors[m].WorkPos, monitors[m].WorkSize);
+	ImVec2 workPos = monitors[m].WorkPos, workSize = monitors[m].WorkSize;
+	// Fenêtre détachée (fenêtre du système à elle seule) : jamais de la taille de l'écran. GNOME
+	// traite une fenêtre sans bordure qui couvre l'écran comme une fenêtre plein écran, et sous
+	// XWayland la zone de travail comprend la barre du haut, qui cacherait la barre de titre et
+	// sa croix. On garde donc une marge autour, plus grande en haut.
+	if (root->Viewport && root->Viewport != mainViewport) {
+		constexpr float kSide = 16.0f, kTop = 40.0f;
+		workPos = ImVec2(workPos.x + kSide, workPos.y + kTop);
+		workSize = ImVec2(workSize.x - 2.0f * kSide, workSize.y - kTop - kSide);
+	}
+	clampInto(workPos, workSize);
 }

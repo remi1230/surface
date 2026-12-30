@@ -1,7 +1,10 @@
 #include "render/SurfaceMesh.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdint>
+#include <regex>
+#include <set>
 #include <stdexcept>
 #include <vector>
 
@@ -35,6 +38,56 @@ std::string resolveIncludes(std::string src) {
 
 const char* kVarNames[13] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M"};
 
+/**
+ * Préfixe les fonctions définies dans `src` (sauf main) et les globales des fonctions de
+ * déformation : le lancer de rayons est lié au shader couleur, qui définit ses propres m, o,
+ * h, cpow... Un nom n'est renommé que suivi d'une parenthèse (appel ou définition), jamais
+ * après un point (composantes .r, .g, .b), et les globales partout.
+ */
+std::string prefixDefinitions(const std::string& src, const std::string& prefix) {
+	std::set<std::string> functions;
+	static const std::regex definition(R"((?:^|\n)[ \t]*(?:float|int|bool|vec[234]|mat[234])[ \t]+([A-Za-z_]\w*)[ \t]*\()");
+	for (std::sregex_iterator it(src.begin(), src.end(), definition), end; it != end; ++it) functions.insert((*it)[1].str());
+	functions.erase("main");
+	static const std::set<std::string> globals = {"gx", "gy", "gz", "gu", "gv", "gxN", "gyN", "gzN"};
+
+	auto isIdent = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; };
+	std::string out;
+	out.reserve(src.size() + 1024);
+	for (size_t i = 0; i < src.size();) {
+		if (!isIdent(src[i]) || std::isdigit(static_cast<unsigned char>(src[i]))) {
+			// Un nombre (1e3, 2.0f) est copié d'un bloc pour ne pas y voir d'identifiant.
+			size_t j = i + 1;
+			if (std::isdigit(static_cast<unsigned char>(src[i]))) while (j < src.size() && (isIdent(src[j]) || src[j] == '.')) ++j;
+			out.append(src, i, j - i);
+			i = j;
+			continue;
+		}
+		size_t j = i;
+		while (j < src.size() && isIdent(src[j])) ++j;
+		const std::string name = src.substr(i, j - i);
+		size_t before = i;
+		while (before > 0 && (src[before - 1] == ' ' || src[before - 1] == '\t')) --before;
+		const bool member = before > 0 && src[before - 1] == '.';
+		size_t after = j;
+		while (after < src.size() && (src[after] == ' ' || src[after] == '\t')) ++after;
+		const bool call = after < src.size() && src[after] == '(';
+		if (!member && ((call && functions.count(name)) || globals.count(name))) out += prefix;
+		out += name;
+		i = j;
+	}
+	return out;
+}
+
+/// Le shader couleur de l'éditeur devient une fonction shadeSurface() dont les entrées
+/// (vPosition, vNormal...) sont des globales renseignées par le lancer de rayons.
+std::string asShadeFunction(std::string src) {
+	for (const char* input : {"in vec3 vPosition;", "in vec3 vWorldPosition;", "in vec3 vNormal;", "in vec2 vUV;", "in vec2 vUVParams;"})
+		replaceFirst(src, input, input + 3);
+	replaceFirst(src, "void main() {", "void shadeSurface() {");
+	return src;
+}
+
 } // namespace
 
 SurfaceMesh::~SurfaceMesh() {
@@ -53,6 +106,8 @@ bool SurfaceMesh::loadTemplates() {
 		// Le pied affiché dans l'éditeur, sans la ligne d'en-tête du fichier généré.
 		footer_ = readTextFile(kShaderDir + "/fragment_footer.glsl");
 		implicitTemplate_ = resolveIncludes(readTextFile(kShaderDir + "/implicit.comp.glsl"));
+		rayVertexTemplate_ = readTextFile(kShaderDir + "/raymarch.vert.glsl");
+		rayFragmentTemplate_ = resolveIncludes(readTextFile(kShaderDir + "/raymarch.frag.glsl"));
 		footer_ = footer_.substr(footer_.find('\n') + 1);
 	} catch (const std::exception& e) {
 		error_ = e.what();
@@ -174,14 +229,31 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 
 	// Comme createFragmentShader : l'équation n'est exposée au code couleur que s'il
 	// l'utilise, avec repli sur des accesseurs neutres si elle ne compile pas dans cet étage.
-	bool ok = program_.build(vertexSrc, composeFragmentShader(fragmentTemplate_, parts_, positionCode_));
+	// Maillage implicite : le shader couleur calcule u, v lui-même (IMPLICIT_MESH).
+	auto fragmentFor = [&](const std::string& code) {
+		std::string src = composeFragmentShader(fragmentTemplate_, parts_, code);
+		if (implicit) replaceFirst(src, "#version 460 core\n", "#version 460 core\n#define IMPLICIT_MESH\n");
+		return src;
+	};
+	bool ok = program_.build(vertexSrc, fragmentFor(positionCode_));
 	if (!ok && program_.failedStage() == ShaderProgram::Stage::Fragment && usesEquation(parts_.rawFuncs + parts_.rawBody))
-		ok = program_.build(vertexSrc, composeFragmentShader(fragmentTemplate_, parts_, ""));
+		ok = program_.build(vertexSrc, fragmentFor(""));
 
 	error_.clear();
 	fragmentErrors_.clear();
 	deformErrors_.clear();
 	positionErrors_.clear();
+	if (ok && rayMarchMode(params)) {
+		// Lancer de rayons : le même shader couleur, lié au shader qui cherche la surface.
+		std::string ray = rayFragmentTemplate_;
+		replaceFirst(ray, "//@IMPLICIT_CODE@", implicitField);
+		const std::string color = asShadeFunction(composeFragmentShader(fragmentTemplate_, parts_, positionCode_));
+		if (!rayProgram_.build(rayVertexTemplate_, {color, prefixDefinitions(ray, "rm_")})) {
+			if (rayProgram_.failedFragment() == 0) fragmentErrors_ = parseShaderLog(rayProgram_.failedLog());
+			else error_ = "Lancer de rayons : " + rayProgram_.lastError();
+			return false;
+		}
+	}
 	if (ok) { vertexSource_ = vertexSrc; ++geometryVersion_; return true; }
 
 	if (program_.failedStage() == ShaderProgram::Stage::Fragment) {
@@ -346,6 +418,18 @@ int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params,
 void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
 	const OrbitCamera& camera, const glm::mat4& projection) {
 	if (!program_.valid()) return;
+	if (rayMarchMode(params) && rayProgram_.valid()) {
+		// Un triangle plein écran ; chaque fragment cherche la surface dans la boîte.
+		applyUniforms(rayProgram_, params, shading, view, camera, projection);
+		const glm::mat4 wvp = projection * camera.view() * worldMatrix(params);
+		rayProgram_.set("uInvWorldViewProjection", glm::inverse(wvp));
+		rayProgram_.set("uBound", params.implicitBound);
+		rayProgram_.set("uRaySteps", std::clamp(params.implicitRaySteps, 16, 2048));
+		glBindVertexArray(vao_);
+		glDrawArrays(GL_TRIANGLES, 0, 3);
+		glBindVertexArray(0);
+		return;
+	}
 	const bool implicit = implicitMode(params);
 	if (implicit) implicit_.update(params, shading, view.t);
 	else ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);

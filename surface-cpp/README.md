@@ -76,6 +76,13 @@ Les 226 shaders de la version web sont repris tels quels (`data/fragment_shaders
 `~/.local/share/surface/fragment_shaders.json` (modifications et créations ; les originaux
 ne sont jamais réécrits, « Rétablir l'original » annule une modification).
 
+Dans les éditeurs de code (shaders couleur, déformation, maillage) : **Ctrl+D** duplique la ligne
+du curseur, ou la sélection (la copie est alors sélectionnée), en une seule modification
+annulable. L'**auto-complétion** propose, en tapant, les mots du GLSL, les noms de l'en-tête de
+référence (uniforms, macros, fonctions de SURFACE) et les identifiants du shader ; Tab ou Entrée
+insère la suggestion, Ctrl+Espace l'appelle à la main. « Ajouter l'occurrence suivante », que la
+bibliothèque plaçait sur Ctrl+D, passe sur Ctrl+Alt+D.
+
 Les shaders de déformation (« Éditer la déformation... ») fonctionnent de la même façon :
 le code entre `float result = 0.0;` et `return result;` est appliqué par Ctrl+S, remplace
 l'équation de déformation, et est enregistré dans `~/.local/share/surface/normal_shaders.json`.
@@ -183,13 +190,15 @@ ctest --test-dir build --output-on-failure
   sont fermés, orientés de façon cohérente et de caractéristique d'Euler 2 et 0 ; normales,
   symétrie et erreurs de notation. En lancer de rayons, chaque forme et les 226 shaders couleur
   se compilent, et la sphère couvre les mêmes pixels, à la même profondeur, que son maillage.
+- `editor` : Ctrl+D (ligne, dernière ligne, sélection sur une ou plusieurs lignes, texte accentué,
+  un seul Ctrl+Z) et tri des suggestions d'auto-complétion.
 - `walk` : le marcheur sur des surfaces analytiques (coutures du tore et du ruban de Möbius,
   géodésique sur la sphère, rail qui boucle, saut, bords, trace, surface animée).
 - `gpu_export` : les scènes d'exemple compilent, la relecture GPU donne le bon maillage
   (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
   les images envoyées (vérifié avec ffprobe).
 
-L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces sept
+L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces huit
 suites à chaque push qui modifie `surface-cpp/` ou `.gitlab-ci.yml`, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
 `gpu_export` y tournent avec le rendu logiciel de Mesa (llvmpipe) dans un serveur X virtuel.
 Pour reproduire ces conditions en local :

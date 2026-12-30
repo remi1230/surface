@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ struct ShaderEditorActions {
  * Fenêtre d'édition GLSL (ImGuiColorTextEdit), équivalent des éditeurs Monaco de la
  * version web : shaders couleur et shaders de déformation. Les erreurs sont marquées
  * dans la marge ; un onglet de référence en lecture seule montre l'en-tête commun.
+ * Ctrl+D duplique la ligne (ou la sélection) ; l'auto-complétion propose les mots du GLSL,
+ * de l'en-tête de référence et du shader (Ctrl+Espace pour l'appeler à la main).
  */
 class ShaderEditor {
 public:
@@ -45,7 +48,16 @@ public:
 	/// La fenêtre (ou l'éditeur) a le focus clavier : les raccourcis globaux s'effacent.
 	bool focused() const { return focused_; }
 
+	/// Ctrl+D : duplique la ligne de chaque curseur (le curseur suit la copie), ou la sélection
+	/// (la copie est sélectionnée), en une seule modification annulable.
+	static void duplicateLinesOrSelections(TextEditor& editor);
+	/// Identifiants d'un texte GLSL, commentaires exclus.
+	static void collectIdentifiers(const std::string& text, std::set<std::string>& out);
+	/// Suggestions pour `term` : mots qui commencent par lui (casse exacte d'abord), les plus courts en premier.
+	static std::vector<std::string> rankSuggestions(const std::set<std::string>& words, const std::string& term, size_t limit = 40);
+
 private:
+
 	std::string title_;
 	float rightOffset_ = 0.0f;
 	std::unique_ptr<TextEditor> editor_;
@@ -54,4 +66,5 @@ private:
 	size_t savedUndoIndex_ = 0;
 	bool focused_ = false;
 	struct ImFont* codeFont_ = nullptr;
+	std::set<std::string> referenceWords_;   ///< GLSL et noms définis dans l'en-tête de référence
 };

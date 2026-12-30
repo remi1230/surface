@@ -173,6 +173,10 @@ target_compile_definitions(test_implicit PRIVATE
 )
 add_test(NAME implicit COMMAND test_implicit)
 
+add_executable(test_editor tests/test_editor.cpp src/ui/ShaderEditor.cpp)
+target_link_libraries(test_editor PRIVATE surface_core textedit imgui)
+add_test(NAME editor COMMAND test_editor)
+
 add_executable(test_walk tests/test_walk.cpp)
 target_link_libraries(test_walk PRIVATE surface_core)
 add_test(NAME walk COMMAND test_walk)

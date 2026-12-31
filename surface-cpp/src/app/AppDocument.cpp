@@ -317,6 +317,7 @@ void App::drawMenuBar() {
 		ImGui::EndMenu();
 	}
 	if (ImGui::BeginMenu("Affichage")) {
+		if (ImGui::MenuItem("Galerie de shaders", "G", showGallery_)) toggleGallery(!showGallery_);
 		// Filet de sécurité : récupère une fenêtre perdue (autre écran débranché, barre de titre hors d'atteinte...).
 		if (ImGui::MenuItem("Ramener toutes les fenêtres", "Ctrl+Maj+R")) requestGatherWindows();
 		ImGui::EndMenu();

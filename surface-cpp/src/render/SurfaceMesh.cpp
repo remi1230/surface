@@ -229,32 +229,26 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 
 	// Comme createFragmentShader : l'équation n'est exposée au code couleur que s'il
 	// l'utilise, avec repli sur des accesseurs neutres si elle ne compile pas dans cet étage.
-	// Maillage implicite : le shader couleur calcule u, v lui-même (IMPLICIT_MESH).
-	auto fragmentFor = [&](const std::string& code) {
-		std::string src = composeFragmentShader(fragmentTemplate_, parts_, code);
-		if (implicit) replaceFirst(src, "#version 460 core\n", "#version 460 core\n#define IMPLICIT_MESH\n");
-		return src;
-	};
-	bool ok = program_.build(vertexSrc, fragmentFor(positionCode_));
+	bool ok = program_.build(vertexSrc, meshFragment(parts_, positionCode_, implicit));
 	if (!ok && program_.failedStage() == ShaderProgram::Stage::Fragment && usesEquation(parts_.rawFuncs + parts_.rawBody))
-		ok = program_.build(vertexSrc, fragmentFor(""));
+		ok = program_.build(vertexSrc, meshFragment(parts_, "", implicit));
 
 	error_.clear();
 	fragmentErrors_.clear();
 	deformErrors_.clear();
 	positionErrors_.clear();
-	if (ok && rayMarchMode(params)) {
-		// Lancer de rayons : le même shader couleur, lié au shader qui cherche la surface.
-		std::string ray = rayFragmentTemplate_;
-		replaceFirst(ray, "//@IMPLICIT_CODE@", implicitField);
-		const std::string color = asShadeFunction(composeFragmentShader(fragmentTemplate_, parts_, positionCode_));
-		if (!rayProgram_.build(rayVertexTemplate_, {color, prefixDefinitions(ray, "rm_")})) {
-			if (rayProgram_.failedFragment() == 0) fragmentErrors_ = parseShaderLog(rayProgram_.failedLog());
-			else error_ = "Lancer de rayons : " + rayProgram_.lastError();
-			return false;
-		}
+	// Lancer de rayons : le même shader couleur, lié au shader qui cherche la surface.
+	if (ok && rayMarchMode(params) && !buildRayProgram(rayProgram_, parts_, implicitField, positionCode_)) return false;
+	if (ok) {
+		if (vertexSrc != vertexSource_ || positionCode_ != builtPositionCode_ || implicitField != builtImplicitField_
+			|| rayMarchMode(params) != builtRayMarch_) ++previewVersion_;
+		vertexSource_ = vertexSrc;
+		builtPositionCode_ = positionCode_;
+		builtImplicitField_ = implicitField;
+		builtRayMarch_ = rayMarchMode(params);
+		++geometryVersion_;
+		return true;
 	}
-	if (ok) { vertexSource_ = vertexSrc; ++geometryVersion_; return true; }
 
 	if (program_.failedStage() == ShaderProgram::Stage::Fragment) {
 		fragmentErrors_ = parseShaderLog(program_.failedLog());
@@ -269,6 +263,48 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 		error_ = program_.lastError();
 	}
 	return false;
+}
+
+std::string SurfaceMesh::meshFragment(const EditorParts& parts, const std::string& code, bool implicit) const {
+	// Maillage implicite : le shader couleur calcule u, v lui-même (IMPLICIT_MESH).
+	std::string src = composeFragmentShader(fragmentTemplate_, parts, code);
+	if (implicit) replaceFirst(src, "#version 460 core\n", "#version 460 core\n#define IMPLICIT_MESH\n");
+	return src;
+}
+
+bool SurfaceMesh::buildRayProgram(ShaderProgram& prog, const EditorParts& parts, const std::string& field, const std::string& code) {
+	std::string ray = rayFragmentTemplate_;
+	replaceFirst(ray, "//@IMPLICIT_CODE@", field);
+	const std::string color = asShadeFunction(composeFragmentShader(fragmentTemplate_, parts, code));
+	if (prog.build(rayVertexTemplate_, {color, prefixDefinitions(ray, "rm_")})) return true;
+	if (prog.failedFragment() == 0) fragmentErrors_ = parseShaderLog(prog.failedLog());
+	else error_ = "Lancer de rayons : " + prog.lastError();
+	return false;
+}
+
+bool SurfaceMesh::buildPreview(const std::string& entry, ShaderProgram& out) {
+	// Seule une géométrie qui compile a un vertex shader à réutiliser.
+	if (!program_.valid() || vertexSource_.empty()) return false;
+	const EditorParts parts = extractEditorShaderParts(buildEditorShaderSource(entry, footer_));
+	if (!parts.ok) return false;
+	if (builtRayMarch_) {
+		// buildRayProgram renseigne les erreurs de la surface : on les garde intactes.
+		const std::vector<ShaderError> fragmentErrors = fragmentErrors_;
+		const std::string error = error_;
+		const bool ok = buildRayProgram(out, parts, builtImplicitField_, builtPositionCode_);
+		fragmentErrors_ = fragmentErrors;
+		error_ = error;
+		return ok;
+	}
+	const bool implicit = vertexSource_.find("#define IMPLICIT_MESH\n") != std::string::npos;
+	if (out.build(vertexSource_, meshFragment(parts, builtPositionCode_, implicit))) return true;
+	return out.failedStage() == ShaderProgram::Stage::Fragment && usesEquation(parts.rawFuncs + parts.rawBody)
+		&& out.build(vertexSource_, meshFragment(parts, "", implicit));
+}
+
+void SurfaceMesh::drawPreview(ShaderProgram& preview, const SurfaceParams& params, const ShadingParams& shading,
+	const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection) {
+	if (preview.valid()) drawWith(preview, builtRayMarch_, params, shading, view, camera, projection);
 }
 
 void SurfaceMesh::ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, int checkerboardNbSteps) {
@@ -418,13 +454,19 @@ int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params,
 void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
 	const OrbitCamera& camera, const glm::mat4& projection) {
 	if (!program_.valid()) return;
-	if (rayMarchMode(params) && rayProgram_.valid()) {
+	if (rayMarchMode(params) && rayProgram_.valid()) drawWith(rayProgram_, true, params, shading, view, camera, projection);
+	else drawWith(program_, false, params, shading, view, camera, projection);
+}
+
+void SurfaceMesh::drawWith(ShaderProgram& prog, bool rayMarch, const SurfaceParams& params, const ShadingParams& shading,
+	const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection) {
+	if (rayMarch) {
 		// Un triangle plein écran ; chaque fragment cherche la surface dans la boîte.
-		applyUniforms(rayProgram_, params, shading, view, camera, projection);
+		applyUniforms(prog, params, shading, view, camera, projection);
 		const glm::mat4 wvp = projection * camera.view() * worldMatrix(params);
-		rayProgram_.set("uInvWorldViewProjection", glm::inverse(wvp));
-		rayProgram_.set("uBound", params.implicitBound);
-		rayProgram_.set("uRaySteps", std::clamp(params.implicitRaySteps, 16, 2048));
+		prog.set("uInvWorldViewProjection", glm::inverse(wvp));
+		prog.set("uBound", params.implicitBound);
+		prog.set("uRaySteps", std::clamp(params.implicitRaySteps, 16, 2048));
 		glBindVertexArray(vao_);
 		glDrawArrays(GL_TRIANGLES, 0, 3);
 		glBindVertexArray(0);
@@ -433,7 +475,7 @@ void SurfaceMesh::draw(const SurfaceParams& params, const ShadingParams& shading
 	const bool implicit = implicitMode(params);
 	if (implicit) implicit_.update(params, shading, view.t);
 	else ensureIndexBuffer(params.stepsU, params.stepsV, params.checkerboard, params.checkerboardNbSteps);
-	const int copies = applyUniforms(program_, params, shading, view, camera, projection);
+	const int copies = applyUniforms(prog, params, shading, view, camera, projection);
 
 	glPolygonMode(GL_FRONT_AND_BACK, view.wireframe ? GL_LINE : GL_FILL);
 	if (implicit) {

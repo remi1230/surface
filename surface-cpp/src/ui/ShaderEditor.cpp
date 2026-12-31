@@ -199,7 +199,10 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 	// ---------------- Barre d'outils ----------------
 	ImGui::SetNextItemWidth(280.0f);
 	const std::string preview = current >= 0 ? label(library, size_t(current)) : "-";
-	if (ImGui::BeginCombo("##shader", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
+	if (galleryButton_) {
+		if (ImGui::Button((preview + "  ▾##shader").c_str(), ImVec2(280.0f, 0.0f))) actions.openGallery = true;
+		ImGui::SetItemTooltip("Choisir dans la galerie (G)");
+	} else if (ImGui::BeginCombo("##shader", preview.c_str(), ImGuiComboFlags_HeightLarge)) {
 		for (size_t i = 0; i < library.size(); ++i) {
 			ImGui::PushID(int(i));
 			if (ImGui::Selectable(label(library, i).c_str(), int(i) == current)) actions.select = int(i);

@@ -46,6 +46,7 @@ void writeFramebufferPPM(const char* path, int w, int h) {
 App::~App() {
 	// La prise en cours est terminée proprement (fichier lisible) avant de quitter le contexte GL.
 	if (recorder_) finishRecording();
+	thumbnails_.reset();
 	surface_.reset();
 	helpers_.reset();
 	walkRenderer_.reset();
@@ -140,6 +141,8 @@ bool App::init() {
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
+	favorites_.load(ShaderLibrary::defaultUserPath("favorites.json"));
+	editor_.setGalleryButton(true);
 	try {
 		// Onglet Référence : en-tête du gabarit (jusqu'aux utilitaires inclus) + utilitaires.
 		const std::string dir = SURFACE_SHADER_DIR;
@@ -184,6 +187,7 @@ bool App::init() {
 	editor_.load(text);
 	editor_.setErrors(surface_->fragmentErrors());
 	showEditor_ = std::getenv("SURFACE_EDITOR") != nullptr;   // ouvre l'éditeur au démarrage
+	if (std::getenv("SURFACE_GALLERY")) toggleGallery(true);   // ouvre la galerie au démarrage
 	if (std::getenv("SURFACE_GRID")) view_.helpers = {true, true, true, false, false, 5};   // grille, axes, plan XY
 	loadDeformShader(0);
 	geometryEditor_.setCodeFont(codeFont_);
@@ -404,6 +408,7 @@ void App::handleKeyShortcuts() {
 		case 'w': toggleWalk(false); break;
 		case 'W': toggleWalk(true); break;
 		case 'o': importObjFile(); break;
+		case 'g': toggleGallery(!showGallery_); break;
 		case 'p':
 			if (auto path = FileDialog::open("Ouvrir une scène", FileDialog::userDirectory("DOCUMENTS"), "Scène JSON", "*.json"))
 				importSceneFile(*path);
@@ -498,26 +503,89 @@ void App::selectShader(int index) {
 void App::handleEditorActions(const ShaderEditorActions& actions) {
 	const size_t current = size_t(shading_.shaderIndex);
 	try {
+		if (actions.openGallery) toggleGallery(true);
 		if (actions.select >= 0) {
 			selectShader(actions.select);
 		} else if (actions.compile) {
 			// Comme Ctrl+S dans Monaco : on compile, et on n'enregistre que ce qui compile.
 			const bool ok = surface_->setFragmentSource(params_, editor_.text());
 			editor_.setErrors(surface_->fragmentErrors());
-			if (ok && surface_->currentEntry() != shaders_.entry(current)) shaders_.setEntry(current, surface_->currentEntry());
+			if (ok && surface_->currentEntry() != shaders_.entry(current)) {
+				// Un shader créé prend le nom de son premier commentaire : son favori le suit.
+				const std::string previousName = shaders_.name(current);
+				shaders_.setEntry(current, surface_->currentEntry());
+				favorites_.rename(previousName, shaders_.name(current));
+			}
 		} else if (actions.revert) {
 			shaders_.revert(current);
 			selectShader(int(current));
 		} else if (actions.duplicate) {
 			selectShader(int(shaders_.duplicate(current)));
 		} else if (actions.remove) {
+			const std::string name = shaders_.name(current);
 			shaders_.remove(current);
+			favorites_.erase(name);
 			selectShader(int(std::min(current, shaders_.size() - 1)));
 		}
 	} catch (const std::exception& e) {
 		// Échec d'écriture du fichier utilisateur : le shader reste appliqué, non enregistré.
 		std::fprintf(stderr, "Enregistrement des shaders : %s\n", e.what());
 	}
+}
+
+void App::toggleGallery(bool open) {
+	if (open && !showGallery_) {
+		gallery_.opened();
+		updateThumbnailScene(glfwGetTime(), true);   // la vue actuelle, même si la scène n'a pas changé
+	}
+	showGallery_ = open;
+}
+
+void App::handleGalleryActions(const GalleryActions& actions) {
+	if (actions.select >= 0 && actions.select != shading_.shaderIndex) selectShader(actions.select);
+	if (actions.openEditor) showEditor_ = true;
+	if (actions.refresh) updateThumbnailScene(glfwGetTime(), true);
+	if (actions.toggleFavorite >= 0) {
+		try {
+			favorites_.toggle(shaders_.name(size_t(actions.toggleFavorite)));
+		} catch (const std::exception& e) {
+			notify(std::string("Favoris non enregistrés : ") + e.what(), true);
+		}
+	}
+}
+
+void App::updateThumbnailScene(double now, bool force) {
+	if (!force && now - lastThumbnailPoll_ < 0.25) return;
+	lastThumbnailPoll_ = now;
+	// Tout ce qui se voit sur une vignette, sauf le shader couleur choisi : équations, réglages,
+	// couleurs, fond, maillage importé, géométrie compilée ; « Actualiser » force une nouvelle vue.
+	nlohmann::json scene = snapshot(false);
+	scene.erase("shaderSelectIndex");
+	scene.erase("shaderCode");
+	scene["~view"] = {view_.background.r, view_.background.g, view_.background.b, view_.wireframe, importedName_,
+		surface_->previewVersion(), force ? ++thumbnailRefreshes_ : thumbnailRefreshes_};
+	std::string key = scene.dump();
+	if (key == thumbnailScene_) return;
+	thumbnailScene_ = std::move(key);
+	// Même point de vue, champ resserré : la surface remplit davantage la vignette que la vue.
+	const auto narrow = [](float fov) { return 2.0f * std::atan(std::tan(fov * 0.5f) * 0.62f); };
+	thumbnailCamera_ = camera_;
+	thumbnailCamera_.fov = narrow(camera_.fov);
+	if (thumbnailCamera_.freePose && thumbnailCamera_.freePose->fov > 0.0f) thumbnailCamera_.freePose->fov = narrow(thumbnailCamera_.freePose->fov);
+	thumbnailView_ = view_;
+	if (!thumbnails_) thumbnails_ = std::make_unique<ShaderThumbnails>();
+	thumbnails_->setStamp(std::hash<std::string>{}(thumbnailScene_));
+}
+
+void App::processThumbnails() {
+	if (!showGallery_ || !thumbnails_ || cinema_.active) return;
+	thumbnails_->process(shaders_, surface_->previewVersion(), 0.008,
+		[&](const std::string& entry, ShaderProgram& program) { return surface_->buildPreview(entry, program); },
+		[&](ShaderProgram& program) {
+			glClearColor(thumbnailView_.background.r, thumbnailView_.background.g, thumbnailView_.background.b, 1.0f);
+			glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+			surface_->drawPreview(program, params_, shading_, thumbnailView_, thumbnailCamera_, thumbnailCamera_.projection(1.0f));
+		});
 }
 
 void App::selectForm(int index) {
@@ -586,6 +654,7 @@ void App::drawInterface(bool recording) {
 	}
 	if (actions.selectedShader >= 0) selectShader(actions.selectedShader);
 	if (actions.openShaderEditor) showEditor_ = true;
+	if (actions.openGallery) toggleGallery(true);
 	if (actions.openDeformEditor) showDeformEditor_ = true;
 	if (actions.openGeometryEditor) {
 		// Sans maillage GLSL actif, l'éditeur repart du GLSL des équations courantes.
@@ -597,6 +666,13 @@ void App::drawInterface(bool recording) {
 	if (actions.clearDeformCode && surface_->hasDeformationCode()) {
 		surface_->setDeformationCode(params_, std::nullopt, 1);
 		actions.rebuildShader = false;
+	}
+	if (showGallery_) {
+		if (!thumbnails_) thumbnails_ = std::make_unique<ShaderThumbnails>();
+		updateThumbnailScene(glfwGetTime(), false);
+		bool open = true;
+		handleGalleryActions(gallery_.draw(shaders_, favorites_, *thumbnails_, shading_.shaderIndex, &open));
+		if (!open) toggleGallery(false);
 	}
 	if (showEditor_) handleEditorActions(editor_.draw(shaders_, shading_.shaderIndex, &showEditor_));
 	if (showDeformEditor_) handleDeformEditorActions(deformEditor_.draw(deformShaders_, deformShaderIndex_, &showDeformEditor_));
@@ -643,6 +719,8 @@ void App::run() {
 		handleKeyShortcuts();
 		pollHistory(now);
 		handleCameraInput(dt);
+
+		processThumbnails();
 
 		int fbw, fbh;
 		glfwGetFramebufferSize(window_, &fbw, &fbh);

@@ -25,7 +25,7 @@ Les shaders sont lus au lancement depuis `shaders/` : on peut les modifier sans 
 `SURFACE_CAPTURE=capture.ppm ./build/surface` enregistre la 60ᵉ image puis quitte (pour les vérifications).
 `SURFACE_FORM="Klein Bottle"` choisit la forme de départ, `SURFACE_SHADER="Marble"` le shader
 couleur, `SURFACE_SCENE=fichier.json` charge une scène, et `SURFACE_EDITOR=1` ouvre l'éditeur
-de shader au lancement.
+de shader au lancement (`SURFACE_GALLERY=1` : la galerie de shaders).
 
 ## Équations
 
@@ -71,6 +71,20 @@ couleur, symétrie, déformation et export OBJ/STL fonctionnent tels quels.
 ## Shaders couleur
 
 Les 226 shaders de la version web sont repris tels quels (`data/fragment_shaders.json`).
+
+La **galerie** (touche G, menu Affichage, ou clic sur le nom du shader dans le panneau ou dans
+l'éditeur) remplace la liste des noms :
+- chaque shader y a sa **vignette**, rendue sur la surface affichée (mêmes équations, réglages et
+  couleurs, vue resserrée). Les vignettes se font peu à peu, celles à l'écran d'abord ; elles se
+  redessinent quand la scène change, sans recompiler tant que la géométrie ne change pas, et
+  « Actualiser » reprend l'angle de vue actuel ;
+- la **recherche** (Ctrl+F) garde les shaders dont le nom contient chaque mot tapé, sans tenir compte
+  de la casse ni des accents ; Entrée applique le premier ;
+- l'**étoile** d'une vignette l'ajoute aux **favoris** (`~/.local/share/surface/favorites.json`),
+  que le filtre « Favoris » isole ; « Modifiés et perso » montre les shaders modifiés ou créés ;
+- un clic applique le shader, un double-clic ouvre aussi l'éditeur, les flèches passent à la
+  vignette voisine.
+
 « Éditer le shader... » ouvre l'éditeur GLSL : Ctrl+S compile, les erreurs sont marquées
 à leur ligne, et un shader qui compile est enregistré dans
 `~/.local/share/surface/fragment_shaders.json` (modifications et créations ; les originaux
@@ -159,7 +173,7 @@ boucle. Le jeu de la version web (ennemis, projectiles) n'est pas porté.
 - **Repères** : grille graduée, axes et plans XY / XZ / YZ.
 - **Raccourcis du web** (hors champs de saisie et éditeurs) : `+`/`-` zoom, `7 8 4 5 0 1 6 9`
   pas de u et v, `;`/`,` écriture courte/longue, Espace ou F9 pause, F8/F10 temps ∓0,25,
-  `'` u/v ↔ X/Y, `u`/`j` résolution ×2/÷2, `p` ouvrir une scène,
+  `'` u/v ↔ X/Y, `u`/`j` résolution ×2/÷2, `p` ouvrir une scène, `g` galerie de shaders,
   Maj+B fil de fer, Maj+V recadrer, Maj+H caméra à l'origine, Maj+Q recopier X, Maj+L boucle
   vidéo, Alt+`+`/`-` vitesse de rotation.
 
@@ -184,7 +198,11 @@ ctest --test-dir build --output-on-failure
   (`expression_cases.json`).
 - `forms_compile` : chaque forme, chacun des 226 shaders couleur et les shaders de déformation
   doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
-- `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés.
+- `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés ; favoris
+  (enregistrement, renommage) et recherche de la galerie (mots, casse, accents).
+- `gallery` : sur un shader couleur sur six (et Skeleton, le plus clairsemé), chaque vignette
+  montre la surface, et elles diffèrent d'un shader à l'autre ; une scène changée redessine sans recompiler, une équation changée
+  recompile ; les vignettes affichées passent en premier ; vignettes en lancer de rayons.
 - `scene` : lecture et aller-retour sans perte des 11 scènes d'exemple, historique.
 - `implicit` : chaque surface implicite prédéfinie se maille sur le GPU ; la sphère et le tore
   sont fermés, orientés de façon cohérente et de caractéristique d'Euler 2 et 0 ; normales,
@@ -198,7 +216,7 @@ ctest --test-dir build --output-on-failure
   (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
   les images envoyées (vérifié avec ffprobe).
 
-L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces huit
+L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces neuf
 suites à chaque push qui modifie `surface-cpp/` ou `.gitlab-ci.yml`, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
 `gpu_export` y tournent avec le rendu logiciel de Mesa (llvmpipe) dans un serveur X virtuel.
 Pour reproduire ces conditions en local :

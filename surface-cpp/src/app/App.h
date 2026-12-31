@@ -8,6 +8,7 @@
 #include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>
 
+#include "core/Favorites.h"
 #include "core/Forms.h"
 #include "core/History.h"
 #include "core/Params.h"
@@ -16,10 +17,12 @@
 #include "core/ShaderLibrary.h"
 #include "render/OrbitCamera.h"
 #include "render/SceneHelpers.h"
+#include "render/ShaderThumbnails.h"
 #include "render/WalkRenderer.h"
 #include "render/SurfaceMesh.h"
 #include "render/VideoRecorder.h"
 #include "ui/ShaderEditor.h"
+#include "ui/ShaderGallery.h"
 
 struct GLFWwindow;
 
@@ -39,6 +42,12 @@ private:
 	void selectForm(int index);
 	void selectShader(int index);
 	void handleEditorActions(const ShaderEditorActions& actions);
+	// Galerie de shaders couleur (vignettes, recherche, favoris).
+	void toggleGallery(bool open);
+	void handleGalleryActions(const GalleryActions& actions);
+	/// Relève la scène (4 fois par seconde) ; si elle a changé, les vignettes reprennent la vue actuelle.
+	void updateThumbnailScene(double now, bool force);
+	void processThumbnails();
 	void loadDeformShader(int index);
 	void applyDeformEditor();
 	void handleDeformEditorActions(const ShaderEditorActions& actions);
@@ -125,6 +134,17 @@ private:
 	ShaderLibrary shaders_;
 	ShaderEditor editor_{"Shader couleur"};
 	bool showEditor_ = false;
+
+	// Galerie des shaders couleur.
+	ShaderGallery gallery_;
+	bool showGallery_ = false;
+	Favorites favorites_;
+	std::unique_ptr<ShaderThumbnails> thumbnails_;   // ressources GL : libérées avant le contexte
+	OrbitCamera thumbnailCamera_;   ///< Vue figée des vignettes (relevée quand la scène change)
+	ViewState thumbnailView_;
+	std::string thumbnailScene_;    ///< Dernière scène relevée pour les vignettes
+	double lastThumbnailPoll_ = -1.0;
+	unsigned thumbnailRefreshes_ = 0;
 
 	// Shaders de déformation (normalShaders) et leur éditeur.
 	ShaderLibrary deformShaders_;

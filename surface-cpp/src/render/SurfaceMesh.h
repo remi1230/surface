@@ -79,6 +79,16 @@ public:
 		const OrbitCamera& camera, const glm::mat4& projection);
 
 	/**
+	 * Aperçu d'un autre shader couleur (vignettes de la galerie) : compile dans `out` un programme
+	 * qui dessine la géométrie actuelle avec l'entrée `entry`, sans toucher au shader affiché.
+	 * Renvoie false si la surface ou ce shader ne compilent pas. Le programme ne vaut que pour
+	 * cette géométrie (`geometryVersion()`) et ce mode de rendu (maillage ou lancer de rayons).
+	 */
+	bool buildPreview(const std::string& entry, ShaderProgram& out);
+	void drawPreview(ShaderProgram& preview, const SurfaceParams& params, const ShadingParams& shading,
+		const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection);
+
+	/**
 	 * Relit sur le GPU le maillage affiché (copies de symétrie, déformations comprises)
 	 * par transform feedback, en coordonnées monde, pour l'export OBJ/STL.
 	 * Renvoie false et remplit `error` en cas d'échec (maillage trop grand...).
@@ -98,6 +108,9 @@ public:
 
 	/// Incrémenté à chaque recompilation réussie ou changement de maillage importé.
 	unsigned geometryVersion() const { return geometryVersion_; }
+	/// Incrémenté quand ce que les aperçus reprennent de la surface change (vertex shader,
+	/// champ implicite, mode de rendu), pas quand seul le shader couleur change.
+	unsigned previewVersion() const { return previewVersion_; }
 
 	/// Matrice monde du maillage : échelle, rotation (Z, X puis Y, comme Babylon), translation.
 	static glm::mat4 worldMatrix(const SurfaceParams& params);
@@ -117,6 +130,14 @@ private:
 	int applyUniforms(ShaderProgram& prog, const SurfaceParams& params, const ShadingParams& shading,
 		const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection);
 	void ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, int checkerboardNbSteps);
+	/// Shader couleur assemblé pour le maillage (`code` : équations exposées au code couleur).
+	std::string meshFragment(const EditorParts& parts, const std::string& code, bool implicit) const;
+	/// Programme du lancer de rayons pour un shader couleur et un champ f(x, y, z) ;
+	/// erreurs dans fragmentErrors_ ou error_.
+	bool buildRayProgram(ShaderProgram& prog, const EditorParts& parts, const std::string& field, const std::string& code);
+	/// Dessine avec `prog` : programme du maillage, ou du lancer de rayons si `rayMarch`.
+	void drawWith(ShaderProgram& prog, bool rayMarch, const SurfaceParams& params, const ShadingParams& shading,
+		const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection);
 
 	ShaderProgram program_;
 	std::string vertexTemplate_;
@@ -134,9 +155,14 @@ private:
 	std::vector<EquationError> equationErrors_;
 	std::string positionCode_;
 	std::string vertexSource_;   ///< Dernier vertex shader compilé (réutilisé pour l'export)
+	// Dernier rebuild réussi, repris par les aperçus de la galerie.
+	std::string builtPositionCode_;
+	std::string builtImplicitField_;
+	bool builtRayMarch_ = false;
 	std::vector<uint32_t> indices_;   ///< Copie CPU des indices (pour l'export)
 
 	unsigned geometryVersion_ = 0;
+	unsigned previewVersion_ = 0;
 	// Relecture de points : programme (recompilé quand le vertex shader change) et buffers.
 	ShaderProgram probeProgram_;
 	std::string probeSource_;

@@ -1,9 +1,11 @@
 // Enregistrement des shaders de l'utilisateur : modification, rechargement,
 // rétablissement, duplication et suppression, dans un fichier temporaire.
+// Favoris de la galerie (enregistrement, renommage) et recherche par nom.
 
 #include <cstdio>
 #include <filesystem>
 
+#include "core/Favorites.h"
 #include "core/ShaderLibrary.h"
 
 #define CHECK(cond) do { if (!(cond)) { std::printf("ÉCHEC ligne %d : %s\n", __LINE__, #cond); return 1; } } while (0)
@@ -41,6 +43,40 @@ int main() {
 	CHECK(clean.size() == count && !clean.isModified(0));
 
 	std::filesystem::remove(user);
+
+	// ---- Favoris ----
+	const std::string favoritesPath = (std::filesystem::temp_directory_path() / "surface_test_favorites" / "favorites.json").string();
+	std::filesystem::remove_all(std::filesystem::path(favoritesPath).parent_path());
+	Favorites favorites;
+	favorites.load(favoritesPath);   // fichier absent : aucun favori
+	CHECK(favorites.size() == 0);
+	favorites.toggle("Marble");
+	favorites.toggle("Mon shader");
+	favorites.toggle("Drawing");
+	favorites.toggle("Drawing");     // ajouté puis retiré
+	favorites.rename("Mon shader", "Mon shader v2");
+	favorites.rename("Absent", "Autre");   // nom inconnu : rien ne change
+	Favorites saved;                 // les favoris survivent à un redémarrage
+	saved.load(favoritesPath);
+	CHECK(saved.size() == 2 && saved.contains("Marble") && saved.contains("Mon shader v2"));
+	CHECK(!saved.contains("Drawing") && !saved.contains("Mon shader") && !saved.contains("Autre"));
+	saved.erase("Marble");
+	Favorites erased;
+	erased.load(favoritesPath);
+	CHECK(erased.size() == 1 && !erased.contains("Marble"));
+	std::filesystem::remove_all(std::filesystem::path(favoritesPath).parent_path());
+
+	// ---- Recherche ----
+	CHECK(matchesSearch("Chinese Ink", ""));
+	CHECK(matchesSearch("Chinese Ink", "ink"));
+	CHECK(matchesSearch("Chinese Ink", "  INK  chin "));   // chaque mot, dans n'importe quel ordre
+	CHECK(!matchesSearch("Chinese Ink", "ink blue"));
+	CHECK(matchesSearch("Étoile filante", "etoile"));     // sans les accents
+	CHECK(matchesSearch("etoile filante", "ÉTOILE"));
+	CHECK(matchesSearch("Œil de chat", "oe") == false && matchesSearch("Œil de chat", "oil"));
+	CHECK(matchesSearch("Ça déçoit", "ca decoit"));
+	CHECK(!matchesSearch("Marble", "marbre"));
+
 	std::printf("bibliothèque de shaders : OK\n");
 	return 0;
 }

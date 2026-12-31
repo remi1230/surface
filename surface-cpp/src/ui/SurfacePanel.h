@@ -16,6 +16,7 @@ struct PanelActions {
 	int selectedForm = -1;   ///< Indice dans le catalogue, -1 si aucune forme choisie
 	int selectedShader = -1; ///< Shader couleur choisi, -1 si inchangé
 	bool openShaderEditor = false;
+	bool openGallery = false;       ///< Galerie des shaders couleur
 	bool openDeformEditor = false;
 	bool clearDeformCode = false;   ///< L'équation de déformation remplace le code de l'éditeur
 	bool toggleRecording = false;   ///< Démarrer, ou demander l'arrêt de la prise vidéo

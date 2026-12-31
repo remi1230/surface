@@ -350,17 +350,16 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::SameLine();
 		if (ImGui::ArrowButton("##next", ImGuiDir_Right) && count > 0) actions.selectedShader = (current + 1) % count;
 		ImGui::SameLine();
-		ImGui::SetNextItemWidth(ImGui::CalcItemWidth() - 2.0f * ImGui::GetFrameHeightWithSpacing());
-		const char* preview = (current >= 0 && current < count) ? info.shaders.name(size_t(current)).c_str() : "-";
-		if (ImGui::BeginCombo("Shader", preview, ImGuiComboFlags_HeightLarge)) {
-			for (int n = 0; n < count; ++n) {
-				ImGui::PushID(n);
-				std::string name = info.shaders.name(size_t(n)) + (info.shaders.isModified(size_t(n)) ? " *" : "");
-				if (ImGui::Selectable(name.c_str(), n == current)) actions.selectedShader = n;
-				ImGui::PopID();
-			}
-			ImGui::EndCombo();
-		}
+		// Le nom ouvre la galerie (vignettes, recherche, favoris) à la place de la liste des noms.
+		std::string preview = (current >= 0 && current < count) ? info.shaders.name(size_t(current)) : "-";
+		if (current >= 0 && current < count && info.shaders.isModified(size_t(current))) preview += " *";
+		ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.0f, 0.5f));
+		if (ImGui::Button((preview + "##gallery").c_str(), ImVec2(ImGui::CalcItemWidth() - 2.0f * ImGui::GetFrameHeightWithSpacing(), 0.0f)))
+			actions.openGallery = true;
+		ImGui::PopStyleVar();
+		ImGui::SetItemTooltip("Galerie des shaders (G)");
+		ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+		ImGui::TextUnformatted("Shader");
 		if (ImGui::Button("Éditer le shader...")) actions.openShaderEditor = true;
 
 		color3("Maillage", shading.meshBg, kDefaults.shading.meshBg);

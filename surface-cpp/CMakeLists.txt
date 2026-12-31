@@ -79,6 +79,7 @@ add_library(surface_core STATIC
 	src/core/EquationTools.cpp
 	src/core/ObjImport.cpp
 	src/core/Walk.cpp
+	src/core/Favorites.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json)
@@ -96,6 +97,8 @@ add_executable(surface
 	src/render/ImplicitMesher.cpp
 	src/ui/SurfacePanel.cpp
 	src/ui/ShaderEditor.cpp
+	src/ui/ShaderGallery.cpp
+	src/render/ShaderThumbnails.cpp
 	src/app/AppDocument.cpp
 	src/app/AppVideo.cpp
 	src/app/FileDialog.cpp
@@ -172,6 +175,21 @@ target_compile_definitions(test_implicit PRIVATE
 	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
 add_test(NAME implicit COMMAND test_implicit)
+
+add_executable(test_gallery
+	tests/test_gallery.cpp
+	src/gl/ShaderProgram.cpp
+	src/render/OrbitCamera.cpp
+	src/render/SurfaceMesh.cpp
+	src/render/ImplicitMesher.cpp
+	src/render/ShaderThumbnails.cpp
+)
+target_link_libraries(test_gallery PRIVATE surface_core glfw PkgConfig::EPOXY OpenGL::GL)
+target_compile_definitions(test_gallery PRIVATE
+	SURFACE_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
+	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+)
+add_test(NAME gallery COMMAND test_gallery)
 
 add_executable(test_editor tests/test_editor.cpp src/ui/ShaderEditor.cpp)
 target_link_libraries(test_editor PRIVATE surface_core textedit imgui)

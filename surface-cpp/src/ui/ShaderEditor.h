@@ -17,6 +17,7 @@ struct ShaderEditorActions {
 	bool duplicate = false;
 	bool remove = false;
 	int select = -1;          ///< Autre shader choisi dans la liste
+	bool openGallery = false; ///< Bouton du nom, quand la galerie remplace la liste
 };
 
 /**
@@ -36,6 +37,8 @@ public:
 	void setReference(const std::string& text);
 	/// Police à chasse fixe pour le code (nullptr : police de l'interface).
 	void setCodeFont(struct ImFont* font) { codeFont_ = font; }
+	/// Le nom du shader ouvre la galerie au lieu de dérouler la liste (shaders couleur).
+	void setGalleryButton(bool on) { galleryButton_ = on; }
 
 	/// Charge le texte d'un shader (remet l'historique d'annulation à zéro).
 	void load(const std::string& text);
@@ -66,5 +69,6 @@ private:
 	size_t savedUndoIndex_ = 0;
 	bool focused_ = false;
 	struct ImFont* codeFont_ = nullptr;
+	bool galleryButton_ = false;
 	std::set<std::string> referenceWords_;   ///< GLSL et noms définis dans l'en-tête de référence
 };

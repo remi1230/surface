@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -87,4 +88,58 @@ inline void keepTitleBarVisible() {
 		workSize = ImVec2(workSize.x - 2.0f * kSide, workSize.y - kTop - kSide);
 	}
 	clampInto(workPos, workSize);
+}
+
+// ---------------------------------------------------------------------------
+// Molette de la souris sur un curseur survolé
+// ---------------------------------------------------------------------------
+
+/**
+ * Crans de molette sur le dernier widget, s'il est survolé (0 sinon). Le widget prend alors la
+ * molette : la fenêtre ne défile pas en même temps. Un cran au moins par événement, même venu
+ * d'un pavé tactile (fractions de cran) ; Maj+molette peut arriver en horizontal.
+ */
+inline int wheelNotches() {
+	if (!ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY)) return 0;
+	ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelX);
+	const ImGuiIO& io = ImGui::GetIO();
+	const float wheel = io.MouseWheel != 0.0f ? io.MouseWheel : (io.KeyShift ? io.MouseWheelH : 0.0f);
+	if (wheel == 0.0f) return 0;
+	const int n = int(std::lround(wheel));
+	return wheel > 0.0f ? std::max(n, 1) : std::min(n, -1);
+}
+
+/// Pas « rond » (1, 2 ou 5 × 10ⁿ) le plus proche de `x` > 0 : 0,1227 → 0,1 ; 3,6 → 5 ; 9,92 → 10.
+inline float niceStep(float x) {
+	const float decade = std::pow(10.0f, std::floor(std::log10(x)));
+	float best = decade;
+	for (float m : {2.0f, 5.0f, 10.0f})
+		if (std::fabs(std::log(m * decade / x)) < std::fabs(std::log(best / x))) best = m * decade;
+	return best;
+}
+
+/// Molette sur le curseur survolé : `step` par cran (Maj : ×10, Ctrl : ÷10), la valeur se calant
+/// sur les multiples du pas, bornée à [min, max] si min < max. Renvoie true si elle a changé.
+inline bool wheelFloat(float& value, float step, float min, float max) {
+	const int n = wheelNotches();
+	if (n == 0) return false;
+	const ImGuiIO& io = ImGui::GetIO();
+	const float s = step * (io.KeyShift ? 10.0f : io.KeyCtrl ? 0.1f : 1.0f);
+	float next = (std::round(value / s) + float(n)) * s;
+	if (min < max) next = std::clamp(next, min, max);
+	if (next == value) return false;
+	value = next;
+	return true;
+}
+
+/// Molette sur le curseur entier survolé : `step` par cran (Maj : ×10, Ctrl : 1), dans [min, max].
+inline bool wheelInt(int& value, int step, int min, int max) {
+	const int n = wheelNotches();
+	if (n == 0) return false;
+	const ImGuiIO& io = ImGui::GetIO();
+	const int s = io.KeyCtrl ? 1 : io.KeyShift ? step * 10 : step;
+	const int next = std::clamp(value + n * s, min, max);
+	if (next == value) return false;
+	value = next;
+	return true;
 }

@@ -106,6 +106,7 @@ GalleryActions ShaderGallery::draw(const ShaderLibrary& library, const Favorites
 
 	ImGui::SetNextItemWidth(140.0f);
 	ImGui::SliderFloat("Taille", &tileSize_, 72.0f, float(ShaderThumbnails::kSize), "%.0f px");
+	wheelFloat(tileSize_, 8.0f, 72.0f, float(ShaderThumbnails::kSize));
 	ImGui::SameLine();
 	if (ImGui::Button("Actualiser")) actions.refresh = true;
 	ImGui::SetItemTooltip("Refaire les vignettes avec la vue actuelle de la surface");

@@ -166,6 +166,14 @@ boucle. Le jeu de la version web (ennemis, projectiles) n'est pas porté.
 - **Clic droit sur un curseur** ou un champ numérique : retour à sa valeur par défaut (π pour
   l'angle de symétrie, 1 pour l'échelle, 64 pour M...). Le domaine u, v, les pas, la boîte et la
   résolution implicites reviennent à la valeur de la forme courante (v = π/2 pour la sphère).
+- **Molette sur un curseur** ou un champ numérique survolé (chaque composante des triplets
+  comprise) : 1/100 de sa plage par cran, arrondi à 1, 2 ou 5 × 10ⁿ (10 pour les pas, 0,05 pour
+  le contraste), ou dix fois la vitesse d'un champ à glisser ; Maj : ×10, Ctrl : ÷10. La valeur se
+  cale sur les multiples du pas, et le panneau ne défile pas tant que la souris est sur le curseur.
+  Pour u et v du domaine, un cran avance par π/16 comme les boutons - / + (Maj : π/4).
+- **Cadenas des pas** (à droite de « Pas u » et « Pas v ») : fermé, les deux pas gardent leur
+  rapport quand on en change un (256 × 256 reste carré, 512 × 128 garde son rapport 4) ; un
+  changement venu d'ailleurs (forme, touches `u` / `j`, scène) devient le nouveau rapport.
 - **Domaine** : les boutons - / + avancent par π/16, en se calant sur les multiples de π/16, et la
   valeur s'affiche en fraction de π quand elle en est une (« π/2 »).
 - **Éditeur de maillage** (section Équations) : du GLSL qui écrit `outPos` remplace les
@@ -208,6 +216,8 @@ ctest --test-dir build --output-on-failure
   sont fermés, orientés de façon cohérente et de caractéristique d'Euler 2 et 0 ; normales,
   symétrie et erreurs de notation. En lancer de rayons, chaque forme et les 226 shaders couleur
   se compilent, et la sphère couvre les mêmes pixels, à la même profondeur, que son maillage.
+- `wheel` : molette sur des curseurs ImGui réels, sans affichage (pas, Maj, Ctrl, bornes, crans
+  partiels d'un pavé tactile), la fenêtre ne défile pas sous un curseur mais ailleurs ; pas ronds.
 - `editor` : Ctrl+D (ligne, dernière ligne, sélection sur une ou plusieurs lignes, texte accentué,
   un seul Ctrl+Z) et tri des suggestions d'auto-complétion.
 - `walk` : le marcheur sur des surfaces analytiques (coutures du tore et du ruban de Möbius,
@@ -216,7 +226,7 @@ ctest --test-dir build --output-on-failure
   (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
   les images envoyées (vérifié avec ffprobe).
 
-L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces neuf
+L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces dix
 suites à chaque push qui modifie `surface-cpp/` ou `.gitlab-ci.yml`, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
 `gpu_export` y tournent avec le rendu logiciel de Mesa (llvmpipe) dans un serveur X virtuel.
 Pour reproduire ces conditions en local :

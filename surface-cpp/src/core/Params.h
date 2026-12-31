@@ -143,4 +143,8 @@ struct ViewState {
 	float eps = 0.001f;   ///< Pas des différences finies pour les normales
 	glm::vec3 firstPoint{1.0f, 0.0f, 0.0f};   ///< glo.firstPoint (sphérique/cylindrique)
 	glm::vec3 background = {0.1269f, 0.1269f, 0.1669f};   ///< defaultTheme.pickerColorBackground
+	/// Cadenas des pas u et v : liés, ils gardent leur rapport stepsV / stepsU.
+	bool lockSteps = false;
+	float stepsRatio = 1.0f;
+	int lockedStepsU = 0, lockedStepsV = 0;   ///< Derniers pas vus par le panneau (changés ailleurs : nouveau rapport)
 };

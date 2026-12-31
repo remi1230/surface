@@ -36,29 +36,61 @@ bool resetOnRightClick(T& value, const T& def) {
 	return true;
 }
 
+// La molette règle aussi le curseur survolé : 1/100 de sa plage par cran (pas arrondi), et pour
+// un champ à glisser, dix fois sa vitesse. Maj : ×10, Ctrl : ÷10.
+
 bool slider(const char* label, float& v, float def, float min, float max, const char* format = "%.3f") {
-	const bool changed = ImGui::SliderFloat(label, &v, min, max, format);
+	bool changed = ImGui::SliderFloat(label, &v, min, max, format);
+	changed |= wheelFloat(v, niceStep((max - min) / 100.0f), min, max);
 	return resetOnRightClick(v, def) || changed;
 }
 
 bool sliderInt(const char* label, int& v, int def, int min, int max, const char* format = "%d") {
-	const bool changed = ImGui::SliderInt(label, &v, min, max, format);
+	bool changed = ImGui::SliderInt(label, &v, min, max, format);
+	changed |= wheelInt(v, std::max(1, int(niceStep(float(max - min) / 100.0f))), min, max);
 	return resetOnRightClick(v, def) || changed;
 }
 
 bool drag(const char* label, float& v, float def, float speed, float min = 0.0f, float max = 0.0f) {
-	const bool changed = ImGui::DragFloat(label, &v, speed, min, max);
+	bool changed = ImGui::DragFloat(label, &v, speed, min, max);
+	changed |= wheelFloat(v, niceStep(speed * 10.0f), min, max);
+	return resetOnRightClick(v, def) || changed;
+}
+
+/// Trois composantes côte à côte (comme SliderFloat3 / DragFloat3), chacune réglable à la molette ;
+/// le clic droit sur le groupe revient à la valeur par défaut.
+template <class Widget>
+bool vector3(const char* label, glm::vec3& v, const glm::vec3& def, float step, float min, float max, Widget widget) {
+	bool changed = false;
+	ImGui::BeginGroup();
+	ImGui::PushID(label);
+	ImGui::PushMultiItemsWidths(3, ImGui::CalcItemWidth());
+	for (int c = 0; c < 3; ++c) {
+		ImGui::PushID(c);
+		if (c > 0) ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+		changed |= widget(&v[c]);
+		changed |= wheelFloat(v[c], step, min, max);
+		ImGui::PopID();
+		ImGui::PopItemWidth();
+	}
+	ImGui::PopID();
+	const char* end = ImGui::FindRenderedTextEnd(label);
+	if (end != label) {
+		ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+		ImGui::TextUnformatted(label, end);
+	}
+	ImGui::EndGroup();
 	return resetOnRightClick(v, def) || changed;
 }
 
 bool slider3(const char* label, glm::vec3& v, const glm::vec3& def, float min, float max) {
-	const bool changed = ImGui::SliderFloat3(label, &v.x, min, max);
-	return resetOnRightClick(v, def) || changed;
+	return vector3(label, v, def, niceStep((max - min) / 100.0f), min, max,
+		[&](float* x) { return ImGui::SliderFloat("##c", x, min, max); });
 }
 
 bool drag3(const char* label, glm::vec3& v, const glm::vec3& def, float speed, float min = 0.0f, float max = 0.0f) {
-	const bool changed = ImGui::DragFloat3(label, &v.x, speed, min, max);
-	return resetOnRightClick(v, def) || changed;
+	return vector3(label, v, def, niceStep(speed * 10.0f), min, max,
+		[&](float* x) { return ImGui::DragFloat("##c", x, speed, min, max); });
 }
 
 bool color3(const char* label, glm::vec3& v, const glm::vec3& def) {
@@ -96,10 +128,18 @@ std::string piFraction(float value) {
 	return den == 1 ? text : text + "/" + std::to_string(den);
 }
 
-/// Curseur du domaine (u ou v) : boutons - / + par π/16, valeur en fraction de π si elle en est une.
+/// Curseur du domaine (u ou v) : boutons - / + et molette par π/16 (Maj : π/4, Ctrl : 0,01),
+/// valeur en fraction de π si elle en est une.
 void domainSlider(const char* name, float& value, float def) {
 	ImGui::PushID(name);
-	slider(name, value, def, 0.01f, 4.0f * glm::pi<float>());
+	const float max = 4.0f * glm::pi<float>();
+	ImGui::SliderFloat(name, &value, 0.01f, max);
+	if (ImGui::GetIO().KeyCtrl) {
+		wheelFloat(value, 0.1f, 0.01f, max);   // ÷10 par Ctrl : 0,01 par cran
+	} else if (const int n = wheelNotches()) {
+		for (int k = 0; k < std::abs(n) * (ImGui::GetIO().KeyShift ? 4 : 1); ++k) value = stepByPiSixteenth(value, n);
+	}
+	resetOnRightClick(value, def);
 	ImGui::SameLine();
 	if (ImGui::SmallButton("-")) value = stepByPiSixteenth(value, -1);
 	ImGui::SameLine();
@@ -109,6 +149,68 @@ void domainSlider(const char* name, float& value, float def) {
 		ImGui::TextDisabled("%s", fraction.c_str());
 	}
 	ImGui::PopID();
+}
+
+/// Cadenas dessiné : anse refermée dans le corps, ou relevée et ouverte d'un côté.
+void drawPadlock(ImDrawList* draw, ImVec2 center, float size, bool closed, ImU32 color) {
+	const float bodyW = size * 0.62f, bodyH = size * 0.46f;
+	const ImVec2 bodyMin(center.x - bodyW * 0.5f, center.y), bodyMax(center.x + bodyW * 0.5f, center.y + bodyH);
+	draw->AddRectFilled(bodyMin, bodyMax, color, size * 0.08f);
+	const float r = bodyW * 0.32f, thickness = std::max(1.5f, size * 0.1f);
+	const float lift = closed ? 0.0f : size * 0.2f;
+	const ImVec2 arc(center.x, center.y - size * 0.2f - lift);
+	draw->PathArcTo(arc, r, IM_PI, 2.0f * IM_PI, 12);
+	draw->PathStroke(color, ImDrawFlags_None, thickness);
+	draw->AddLine(ImVec2(arc.x - r, arc.y), ImVec2(arc.x - r, center.y), color, thickness);   // jambe gauche
+	draw->AddLine(ImVec2(arc.x + r, arc.y), ImVec2(arc.x + r, closed ? center.y : arc.y + size * 0.06f), color, thickness);
+	// Trou de serrure
+	draw->AddCircleFilled(ImVec2(center.x, center.y + bodyH * 0.45f), size * 0.07f, ImGui::GetColorU32(ImGuiCol_WindowBg));
+}
+
+/// Pas u et v, avec à leur droite un cadenas haut des deux lignes : fermé, les deux pas gardent
+/// leur rapport (256 × 256 reste carré, 512 × 128 garde son rapport 4).
+void stepsSliders(SurfaceParams& params, ViewState& view, const SurfaceParams& fromForm) {
+	constexpr int kMin = 2, kMax = 1024;
+	// Pas changés ailleurs (forme, raccourcis u / j, scène, historique) : leur rapport devient la référence.
+	if (params.stepsU != view.lockedStepsU || params.stepsV != view.lockedStepsV)
+		view.stepsRatio = float(params.stepsV) / float(std::max(params.stepsU, 1));
+
+	const ImVec2 rowsStart = ImGui::GetCursorScreenPos();
+	const float labelsEnd = rowsStart.x + ImGui::CalcItemWidth() + ImGui::GetStyle().ItemInnerSpacing.x
+		+ std::max(ImGui::CalcTextSize("Pas u").x, ImGui::CalcTextSize("Pas v").x);
+	if (sliderInt("Pas u", params.stepsU, fromForm.stepsU, kMin, kMax) && view.lockSteps)
+		params.stepsV = std::clamp(int(std::lround(float(params.stepsU) * view.stepsRatio)), kMin, kMax);
+	if (sliderInt("Pas v", params.stepsV, fromForm.stepsV, kMin, kMax) && view.lockSteps)
+		params.stepsU = std::clamp(int(std::lround(float(params.stepsV) / view.stepsRatio)), kMin, kMax);
+	view.lockedStepsU = params.stepsU;
+	view.lockedStepsV = params.stepsV;
+
+	const ImGuiStyle& style = ImGui::GetStyle();
+	const float rowHeight = ImGui::GetFrameHeight();
+	const ImVec2 size(rowHeight, 2.0f * rowHeight + style.ItemSpacing.y);
+	const ImVec2 pos(labelsEnd + style.ItemSpacing.x + 4.0f, rowsStart.y);
+	const ImVec2 after = ImGui::GetCursorScreenPos();
+	ImGui::SetCursorScreenPos(pos);
+	if (ImGui::InvisibleButton("##lockSteps", size)) {
+		view.lockSteps = !view.lockSteps;
+		view.stepsRatio = float(params.stepsV) / float(std::max(params.stepsU, 1));
+	}
+	const bool hovered = ImGui::IsItemHovered();
+	ImGui::SetItemTooltip(view.lockSteps ? "Pas u et v liés : ils gardent leur rapport (clic : délier)"
+		: "Lier les pas u et v : ils garderont leur rapport");
+	ImDrawList* draw = ImGui::GetWindowDrawList();
+	const ImVec2 max(pos.x + size.x, pos.y + size.y);
+	if (hovered) draw->AddRectFilled(pos, max, ImGui::GetColorU32(ImGuiCol_ButtonHovered), style.FrameRounding);
+	const ImU32 color = ImGui::GetColorU32(view.lockSteps ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+	if (view.lockSteps) {
+		// Accolade qui relie les deux lignes au cadenas.
+		const float x0 = labelsEnd + 3.0f, x1 = pos.x - 1.0f;
+		const float y0 = rowsStart.y + rowHeight * 0.5f, y1 = pos.y + size.y - rowHeight * 0.5f;
+		draw->AddLine(ImVec2(x0, y0), ImVec2(x1, y0), color, 1.0f);
+		draw->AddLine(ImVec2(x0, y1), ImVec2(x1, y1), color, 1.0f);
+	}
+	drawPadlock(draw, ImVec2(pos.x + size.x * 0.5f, pos.y + size.y * 0.5f), rowHeight * 0.8f, view.lockSteps, color);
+	ImGui::SetCursorScreenPos(after);
 }
 
 /// Libellés des trois équations principales selon le système (cf. PositionGLSL.cpp).
@@ -331,8 +433,7 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		ImGui::Checkbox("v d'un seul signe", &params.vOneSign);
 		// La résolution d'un maillage importé est celle de sa grille.
 		ImGui::BeginDisabled(!info.importedName.empty());
-		sliderInt("Pas u", params.stepsU, fromForm.stepsU, 2, 1024);
-		sliderInt("Pas v", params.stepsV, fromForm.stepsV, 2, 1024);
+		stepsSliders(params, view, fromForm);
 		ImGui::EndDisabled();
 	}
 

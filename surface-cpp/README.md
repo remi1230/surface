@@ -137,7 +137,8 @@ deviennent de vraies fenêtres du système, que l'on peut placer sur un autre é
 rattacher en les ramenant sur la fenêtre principale). Une fenêtre est toujours gardée
 entièrement sur l'écran où se trouve sa barre de titre, coin de redimensionnement compris, avec
 une marge : jamais de la taille de l'écran, que GNOME traiterait comme une fenêtre plein écran,
-barre de titre sous la barre du haut ;
+barre de titre sous la barre du haut. Glissée contre un bord, elle s'y arrête d'un bloc, contenu
+compris (le recadrage a lieu avant que la fenêtre se dessine) ;
 **Affichage > Ramener toutes les fenêtres** (Ctrl+Maj+R, utilisable même si une fenêtre
 masque le menu) les replace toutes, réduites, dans la fenêtre principale. Sous Wayland, GLFW ne sait pas placer
 les fenêtres et ImGui y désactive cette fonction : l'application passe donc par XWayland
@@ -216,8 +217,10 @@ ctest --test-dir build --output-on-failure
   sont fermés, orientés de façon cohérente et de caractéristique d'Euler 2 et 0 ; normales,
   symétrie et erreurs de notation. En lancer de rayons, chaque forme et les 226 shaders couleur
   se compilent, et la sphère couvre les mêmes pixels, à la même profondeur, que son maillage.
-- `wheel` : molette sur des curseurs ImGui réels, sans affichage (pas, Maj, Ctrl, bornes, crans
-  partiels d'un pavé tactile), la fenêtre ne défile pas sous un curseur mais ailleurs ; pas ronds.
+- `ui` : molette sur des curseurs ImGui réels, sans affichage (pas, Maj, Ctrl, bornes, crans
+  partiels d'un pavé tactile), la fenêtre ne défile pas sous un curseur mais ailleurs ; pas ronds ;
+  une fenêtre glissée au-delà du coin de l'écran s'y arrête, son contenu restant sous sa barre de titre,
+  et deux fenêtres ancrées ensemble s'arrêtent au bord avec leur nœud d'ancrage.
 - `editor` : Ctrl+D (ligne, dernière ligne, sélection sur une ou plusieurs lignes, texte accentué,
   un seul Ctrl+Z) et tri des suggestions d'auto-complétion.
 - `walk` : le marcheur sur des surfaces analytiques (coutures du tore et du ruban de Möbius,

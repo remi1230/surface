@@ -15,23 +15,35 @@ inline int& gatherWindowsFrames() {
 inline void requestGatherWindows() { gatherWindowsFrames() = 2; }
 
 /**
- * À appeler juste après ImGui::Begin : garde la barre de titre de la fenêtre atteignable
- * (déplacement, fermeture), même si elle a été glissée hors de l'écran ou restaurée ainsi
- * depuis imgui.ini.
- *
- * On agit sur la fenêtre racine de l'ancrage : quand plusieurs fenêtres sont ancrées
- * ensemble, c'est leur fenêtre hôte qui porte la barre d'onglets et la position.
- * Avec les fenêtres détachables (multi-viewports), la référence est l'écran où se trouve
- * la barre de titre (et non la fenêtre principale) : la fenêtre doit y tenir entièrement,
- * barre de titre et coin de redimensionnement compris, avec une marge (jamais de la taille
- * de l'écran).
+ * Garde une fenêtre racine atteignable (barre de titre, fermeture) : `root` est une fenêtre qui
+ * n'est pas ancrée, ou la fenêtre hôte d'un groupe de fenêtres ancrées ensemble, qui porte la
+ * barre d'onglets et la position. Avec les fenêtres détachables (multi-viewports), la référence
+ * est l'écran où se trouve la barre de titre (et non la fenêtre principale) : la fenêtre doit y
+ * tenir entièrement, barre de titre et coin de redimensionnement compris, avec une marge (jamais
+ * de la taille de l'écran).
  */
-inline void keepTitleBarVisible() {
-	ImGuiWindow* window = ImGui::GetCurrentWindow();
-	ImGuiWindow* root = window->RootWindowDockTree ? window->RootWindowDockTree : window;
+inline void keepWindowReachable(ImGuiWindow* root) {
 	const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 	const float titleHeight = ImGui::GetFrameHeight();
 
+	auto place = [&](ImVec2 pos, ImVec2 size, bool resize) {
+		// Hôte d'un groupe ancré : son nœud d'ancrage place les fenêtres ancrées et la barre
+		// d'onglets ; il doit suivre, sinon le contenu continue de suivre la souris hors de la
+		// fenêtre hôte (dont la fenêtre du système, jamais effacée, garde alors des traînées).
+		ImGuiDockNode* node = root->DockNodeAsHost;
+		if (resize) {
+			ImGui::SetWindowSize(root, size, ImGuiCond_Always);
+			if (node) node->Size = node->SizeRef = size;
+		}
+		if (pos.x == root->Pos.x && pos.y == root->Pos.y && (!node || (node->Pos.x == pos.x && node->Pos.y == pos.y))) return;
+		ImGui::SetWindowPos(root, pos, ImGuiCond_Always);
+		if (node) node->Pos = pos;
+		// Fenêtre détachée : sa fenêtre du système suit dans la même image.
+		if (root->ViewportOwned && root->Viewport) {
+			root->Viewport->Pos = pos;
+			root->Viewport->UpdateWorkRect();
+		}
+	};
 	auto clampInto = [&](ImVec2 workPos, ImVec2 workSize) {
 		ImVec2 size = root->Size;
 		const ImVec2 maxSize(std::max(workSize.x, 200.0f), std::max(workSize.y, 100.0f));
@@ -41,17 +53,14 @@ inline void keepTitleBarVisible() {
 		ImVec2 pos = root->Pos;
 		pos.y = std::clamp(pos.y, workPos.y, workPos.y + workSize.y - size.y);
 		pos.x = std::clamp(pos.x, workPos.x, workPos.x + workSize.x - size.x);
-		if (shrink) ImGui::SetWindowSize(root, size, ImGuiCond_Always);
-		if (pos.x != root->Pos.x || pos.y != root->Pos.y) ImGui::SetWindowPos(root, pos, ImGuiCond_Always);
+		place(pos, size, shrink);
 	};
 
 	// « Ramener toutes les fenêtres » : en haut à gauche de la fenêtre principale, réduites
 	// pour laisser voir la scène.
-	if (gatherWindowsFrames() > 0 && root != nullptr && !(root->Flags & ImGuiWindowFlags_NoMove)) {
-		const ImVec2 target(mainViewport->WorkPos.x + 40.0f, mainViewport->WorkPos.y + 40.0f);
-		ImGui::SetWindowPos(root, target, ImGuiCond_Always);
-		ImGui::SetWindowSize(root, ImVec2(std::min(root->Size.x, mainViewport->WorkSize.x * 0.45f),
-			std::min(root->Size.y, mainViewport->WorkSize.y * 0.8f)), ImGuiCond_Always);
+	if (gatherWindowsFrames() > 0) {
+		place(ImVec2(mainViewport->WorkPos.x + 40.0f, mainViewport->WorkPos.y + 40.0f),
+			ImVec2(std::min(root->Size.x, mainViewport->WorkSize.x * 0.45f), std::min(root->Size.y, mainViewport->WorkSize.y * 0.8f)), true);
 		return;
 	}
 
@@ -88,6 +97,26 @@ inline void keepTitleBarVisible() {
 		workSize = ImVec2(workSize.x - 2.0f * kSide, workSize.y - kTop - kSide);
 	}
 	clampInto(workPos, workSize);
+}
+
+/**
+ * À appeler juste après ImGui::NewFrame(), avant toute fenêtre : chaque fenêtre déplaçable de
+ * l'image précédente reste atteignable (cf. keepWindowReachable), même glissée hors de l'écran
+ * ou restaurée ainsi depuis imgui.ini.
+ *
+ * Le recadrage doit précéder Begin : pendant un glisser, NewFrame vient de placer la fenêtre (et
+ * sa fenêtre du système) sous la souris ; recadrée après Begin, sa barre de titre resterait à la
+ * position de la souris et seul le contenu, dessiné ensuite, serait ramené dans l'écran.
+ */
+inline void keepWindowsReachable() {
+	const ImGuiContext& g = *ImGui::GetCurrentContext();
+	constexpr ImGuiWindowFlags kSkip = ImGuiWindowFlags_ChildWindow | ImGuiWindowFlags_Tooltip
+		| ImGuiWindowFlags_Popup | ImGuiWindowFlags_NoMove;
+	for (ImGuiWindow* window : g.Windows) {
+		// Racines seulement : une fenêtre ancrée suit sa fenêtre hôte.
+		if (!window->WasActive || (window->Flags & kSkip) || window->RootWindowDockTree != window) continue;
+		keepWindowReachable(window);
+	}
 }
 
 // ---------------------------------------------------------------------------

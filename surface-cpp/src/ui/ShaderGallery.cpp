@@ -58,7 +58,6 @@ GalleryActions ShaderGallery::draw(const ShaderLibrary& library, const Favorites
 		ImGui::End();
 		return actions;
 	}
-	keepTitleBarVisible();
 	const bool windowFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
 	// ---------------- Liste filtrée ----------------

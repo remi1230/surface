@@ -254,7 +254,6 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 	PanelActions actions;
 
 	ImGui::Begin("Surface");
-	keepTitleBarVisible();
 
 	const bool implicit = params.coordsType == CoordsType::Implicit && info.importedName.empty();
 	if (implicit && params.implicitRayMarch) ImGui::Text("%.0f i/s  |  lancer de rayons  |  calcul 100 %% GPU", info.fps);

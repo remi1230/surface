@@ -193,7 +193,6 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 		ImGui::End();
 		return actions;
 	}
-	keepTitleBarVisible();
 	focused_ = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
 	// ---------------- Barre d'outils ----------------

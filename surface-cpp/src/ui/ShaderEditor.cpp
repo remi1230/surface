@@ -51,8 +51,8 @@ std::string label(const ShaderLibrary& library, size_t i) {
 
 } // namespace
 
-ShaderEditor::ShaderEditor(std::string title, float rightOffset)
-	: title_(std::move(title)), rightOffset_(rightOffset),
+ShaderEditor::ShaderEditor(std::string title, float rightOffset, std::string noun)
+	: title_(std::move(title)), rightOffset_(rightOffset), noun_(std::move(noun)),
 	  editor_(std::make_unique<TextEditor>()), reference_(std::make_unique<TextEditor>()) {
 	configure(*editor_);
 	configure(*reference_);
@@ -211,27 +211,63 @@ ShaderEditorActions ShaderEditor::draw(const ShaderLibrary& library, int current
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("Appliquer (Ctrl+S)")) actions.compile = true;
-	ImGui::SameLine();
+
+	// CRUD, comme les éditeurs Monaco de la version web : nouveau, copie, nom, suppression.
+	const bool dirty = editor_->GetUndoIndex() != savedUndoIndex_;
+	const bool valid = current >= 0 && size_t(current) < library.size();
+	const std::string name = valid ? library.name(size_t(current)) : "";
+	const bool builtin = valid && !library.isUserCreated(size_t(current));
+	// Bouton suivant sur la même ligne s'il y tient, sinon à la ligne.
+	auto sameLineFor = [](const char* label) {
+		const ImGuiStyle& style = ImGui::GetStyle();
+		const float width = ImGui::CalcTextSize(label, nullptr, true).x + 2.0f * style.FramePadding.x;
+		const float right = ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x;
+		if (ImGui::GetItemRectMax().x + style.ItemSpacing.x + width <= right) ImGui::SameLine();
+	};
+	sameLineFor("Nouveau...");
+	if (ImGui::Button("Nouveau...")) { nameBuffer_ = "Nouveau " + noun_; ImGui::OpenPopup("Nouveau"); }
+	sameLineFor("Dupliquer");
 	if (ImGui::Button("Dupliquer")) actions.duplicate = true;
-	if (current >= 0 && library.isModified(size_t(current))) {
-		ImGui::SameLine();
+	sameLineFor("Renommer...");
+	ImGui::BeginDisabled(!valid || dirty);
+	if (ImGui::Button("Renommer...")) { nameBuffer_ = name; ImGui::OpenPopup("Renommer"); }
+	ImGui::EndDisabled();
+	if (dirty) ImGui::SetItemTooltip("Applique d'abord tes modifications (Ctrl+S)");
+	sameLineFor("Supprimer...");
+	ImGui::BeginDisabled(!valid || library.size() <= 1);
+	if (ImGui::Button("Supprimer...")) ImGui::OpenPopup("Supprimer");
+	ImGui::EndDisabled();
+	if (valid && library.isModified(size_t(current))) {
+		sameLineFor("Rétablir l'original");
 		if (ImGui::Button("Rétablir l'original")) actions.revert = true;
+		ImGui::SetItemTooltip("Code et nom d'origine");
 	}
-	if (current >= 0 && library.isUserCreated(size_t(current))) {
-		ImGui::SameLine();
-		if (ImGui::Button("Supprimer")) ImGui::OpenPopup("Supprimer ce shader ?");
+	if (library.deletedCount() > 0) {
+		const std::string label = "Restaurer les supprimés (" + std::to_string(library.deletedCount()) + ")";
+		sameLineFor(label.c_str());
+		if (ImGui::Button(label.c_str())) actions.restoreDeleted = true;
+		ImGui::SetItemTooltip("Les originaux supprimés reviennent à leur place dans la liste");
 	}
-	if (ImGui::BeginPopupModal("Supprimer ce shader ?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-		ImGui::Text("« %s » sera supprimé définitivement.", library.name(size_t(current)).c_str());
-		if (ImGui::Button("Supprimer")) { actions.remove = true; ImGui::CloseCurrentPopup(); }
-		ImGui::SameLine();
-		if (ImGui::Button("Annuler")) ImGui::CloseCurrentPopup();
-		ImGui::EndPopup();
+	if (dirty) {
+		sameLineFor("modifié, non appliqué");
+		ImGui::TextDisabled("modifié, non appliqué");
 	}
 
-	const bool dirty = editor_->GetUndoIndex() != savedUndoIndex_;
-	ImGui::SameLine();
-	ImGui::TextDisabled(dirty ? "modifié, non appliqué" : "");
+	// Fenêtres de nom et de confirmation. Les noms restent uniques (clés des changements et des favoris).
+	auto nameNote = [&](const std::string& typed, int self) {
+		const int other = library.find(trimmed(typed));
+		return other >= 0 && other != self ? "Nom déjà pris : il deviendra « " + library.uniqueName(trimmed(typed)) + " »." : std::string();
+	};
+	const std::string createPrompt = "Nom du nouveau " + noun_ + " :";
+	if (nameDialog("Nouveau", nameBuffer_, createPrompt.c_str(), "Créer", nameNote(nameBuffer_, -1)) == DialogResult::Ok)
+		actions.create = nameBuffer_;
+	if (nameDialog("Renommer", nameBuffer_, ("Nouveau nom de « " + name + " » :").c_str(), "Renommer", nameNote(nameBuffer_, current)) == DialogResult::Ok
+		&& nameBuffer_ != name)
+		actions.rename = nameBuffer_;
+	const std::string removeMessage = builtin
+		? "« " + name + " » sera retiré de la liste. Le catalogue d'origine n'est pas modifié : « Restaurer les supprimés » le fera revenir."
+		: "« " + name + " » sera supprimé définitivement.";
+	if (confirmDialog("Supprimer", removeMessage, "Supprimer") == DialogResult::Ok) actions.remove = true;
 
 	// ---------------- Onglets ----------------
 	if (ImGui::BeginTabBar("##tabs")) {

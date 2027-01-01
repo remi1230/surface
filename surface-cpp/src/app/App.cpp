@@ -142,6 +142,7 @@ bool App::init() {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
 	favorites_.load(ShaderLibrary::defaultUserPath("favorites.json"));
+	examples_.load(std::string(SURFACE_DATA_DIR) + "/examples", ShaderLibrary::defaultUserPath("examples"));
 	editor_.setGalleryButton(true);
 	try {
 		// Onglet Référence : en-tête du gabarit (jusqu'aux utilitaires inclus) + utilitaires.
@@ -327,6 +328,21 @@ void App::handleGeometryEditorActions(const ShaderEditorActions& actions) {
 		else if (actions.compile) applyGeometryEditor();
 		else if (actions.revert) { geometryShaders_.revert(current); loadGeometryShader(int(current), true); }
 		else if (actions.duplicate) loadGeometryShader(int(geometryShaders_.duplicate(current)), false);
+		else if (!actions.create.empty()) {
+			// Comme la version web : le nouveau maillage part du code de l'éditeur.
+			const std::string document = geometryEditor_.text();
+			const size_t start = document.find(kGeometryStart), end = document.find(kGeometryEnd);
+			std::string body = start != std::string::npos && end != std::string::npos && end > start
+				? document.substr(start + kGeometryStart.size(), end - start - kGeometryStart.size()) : "\toutPos = vec3(u, v, 0.0);\n";
+			body.erase(0, body.find_first_not_of('\n'));
+			loadGeometryShader(int(geometryShaders_.create(actions.create, "\t// nom\n" + body)), true);
+		}
+		else if (!actions.rename.empty()) { geometryShaders_.rename(current, actions.rename); loadGeometryShader(int(current), false); }
+		else if (actions.restoreDeleted) {
+			const std::string name = geometryShaders_.name(current);
+			geometryShaders_.restoreDeleted();
+			loadGeometryShader(std::max(0, geometryShaders_.find(name)), false);
+		}
 		else if (actions.remove) {
 			geometryShaders_.remove(current);
 			loadGeometryShader(int(std::min(current, geometryShaders_.size() - 1)), false);
@@ -482,6 +498,14 @@ void App::handleDeformEditorActions(const ShaderEditorActions& actions) {
 		else if (actions.compile) applyDeformEditor();
 		else if (actions.revert) { deformShaders_.revert(current); loadDeformShader(int(current)); }
 		else if (actions.duplicate) loadDeformShader(int(deformShaders_.duplicate(current)));
+		else if (!actions.create.empty())
+			loadDeformShader(int(deformShaders_.create(actions.create, "\n\t// nom\n\tresult = sin(x * 5.0) * cos(z * 5.0) * 0.3;\n")));
+		else if (!actions.rename.empty()) { deformShaders_.rename(current, actions.rename); loadDeformShader(int(current)); }
+		else if (actions.restoreDeleted) {
+			const std::string name = deformShaders_.name(current);
+			deformShaders_.restoreDeleted();
+			loadDeformShader(std::max(0, deformShaders_.find(name)));
+		}
 		else if (actions.remove) {
 			deformShaders_.remove(current);
 			loadDeformShader(int(std::min(current, deformShaders_.size() - 1)));
@@ -517,10 +541,23 @@ void App::handleEditorActions(const ShaderEditorActions& actions) {
 				favorites_.rename(previousName, shaders_.name(current));
 			}
 		} else if (actions.revert) {
+			const std::string previousName = shaders_.name(current);
 			shaders_.revert(current);
+			favorites_.rename(previousName, shaders_.name(current));
 			selectShader(int(current));
 		} else if (actions.duplicate) {
 			selectShader(int(shaders_.duplicate(current)));
+		} else if (!actions.create.empty()) {
+			selectShader(int(shaders_.create(actions.create, "\n    // nom\n    col = vec3(1.0);\n")));   // modèle de la version web
+		} else if (!actions.rename.empty()) {
+			const std::string previousName = shaders_.name(current);
+			shaders_.rename(current, actions.rename);
+			favorites_.rename(previousName, shaders_.name(current));
+			selectShader(int(current));
+		} else if (actions.restoreDeleted) {
+			const std::string name = shaders_.name(current);
+			shaders_.restoreDeleted();
+			selectShader(std::max(0, shaders_.find(name)));
 		} else if (actions.remove) {
 			const std::string name = shaders_.name(current);
 			shaders_.remove(current);
@@ -625,6 +662,7 @@ void App::handleCameraInput(float dt) {
 
 void App::drawInterface(bool recording) {
 	drawMenuBar();
+	drawExampleDialogs();
 	// Zone d'ancrage plein écran ; le nœud central reste transparent pour la vue 3D.
 	ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 

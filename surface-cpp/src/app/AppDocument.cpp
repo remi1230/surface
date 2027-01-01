@@ -21,27 +21,6 @@ using nlohmann::json;
 
 namespace {
 
-/// « DynamicKleinBottle.json » -> « Dynamic Klein Bottle » (comme populateExampleSelect).
-std::string exampleLabel(const std::string& file) {
-	std::string base = file.substr(0, file.rfind('.'));
-	std::string label;
-	for (size_t i = 0; i < base.size(); ++i) {
-		if (i > 0 && std::isupper(static_cast<unsigned char>(base[i]))) label += ' ';
-		label += base[i];
-	}
-	if (!label.empty()) label[0] = char(std::toupper(static_cast<unsigned char>(label[0])));
-	return label;
-}
-
-std::vector<std::string> exampleFiles() {
-	try {
-		std::ifstream in(std::string(SURFACE_DATA_DIR) + "/examples/manifest.json");
-		return json::parse(in).get<std::vector<std::string>>();
-	} catch (const std::exception&) {
-		return {};
-	}
-}
-
 std::string withExtension(std::string path, const std::string& ext) {
 	std::string lower = path;
 	std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char c) { return char(std::tolower(c)); });
@@ -287,6 +266,38 @@ void App::handleShortcuts() {
 // ---------------------------------------------------------------------------
 // Menus et notifications
 // ---------------------------------------------------------------------------
+void App::drawExampleDialogs() {
+	// Ouvertes ici, hors du menu : une fenêtre modale ouverte depuis un menu se fermerait avec lui.
+	if (exampleDialog_ == ExampleDialog::Save) ImGui::OpenPopup("Enregistrer comme exemple");
+	if (exampleDialog_ == ExampleDialog::Remove) ImGui::OpenPopup("Supprimer l'exemple");
+	exampleDialog_ = ExampleDialog::None;
+
+	const std::string name = trimmed(exampleName_);
+	const bool valid = !ExampleLibrary::fileName(name).empty();
+	const bool exists = valid && examples_.hasUser(name);
+	const std::string note = !name.empty() && !valid ? "Nom invalide : pas de « / »."
+		: exists ? "Un de tes exemples porte ce nom : il sera remplacé par la scène actuelle." : "";
+	if (nameDialog("Enregistrer comme exemple", exampleName_, "Nom de l'exemple (menu Fichier > Exemples) :",
+			exists ? "Remplacer" : "Enregistrer", note, valid) == DialogResult::Ok) {
+		try {
+			examples_.save(exampleName_, snapshot(true));
+			lastUserExample_ = exampleName_;
+			notify("Exemple enregistré : " + exampleName_);
+		} catch (const std::exception& e) {
+			notify(std::string("Exemple non enregistré : ") + e.what(), true);
+		}
+	}
+	if (confirmDialog("Supprimer l'exemple", "« " + exampleToRemove_ + " » sera supprimé définitivement.", "Supprimer") == DialogResult::Ok) {
+		try {
+			examples_.remove(exampleToRemove_);
+			if (lastUserExample_ == exampleToRemove_) lastUserExample_.clear();
+			notify("Exemple supprimé : " + exampleToRemove_);
+		} catch (const std::exception& e) {
+			notify(std::string("Exemple non supprimé : ") + e.what(), true);
+		}
+	}
+}
+
 void App::drawMenuBar() {
 	if (!ImGui::BeginMainMenuBar()) return;
 	if (ImGui::BeginMenu("Fichier")) {
@@ -295,8 +306,25 @@ void App::drawMenuBar() {
 				importSceneFile(*path);
 		}
 		if (ImGui::BeginMenu("Exemples")) {
-			for (const std::string& file : exampleFiles()) {
-				if (ImGui::MenuItem(exampleLabel(file).c_str())) importSceneFile(std::string(SURFACE_DATA_DIR) + "/examples/" + file);
+			// Ceux de la version web, puis les tiens (enregistrés depuis ce menu).
+			bool userShown = false;
+			for (const ExampleLibrary::Example& e : examples_.items()) {
+				if (e.user && !userShown) { ImGui::Separator(); ImGui::TextDisabled("Mes exemples"); userShown = true; }
+				if (ImGui::MenuItem(e.label.c_str())) {
+					importSceneFile(e.path);
+					lastUserExample_ = e.user ? e.label : "";
+				}
+			}
+			ImGui::Separator();
+			if (ImGui::MenuItem("Enregistrer la scène comme exemple...")) {
+				exampleName_ = !lastUserExample_.empty() ? lastUserExample_ : currentForm_ >= 0 ? forms_[size_t(currentForm_)].text : "Mon exemple";
+				exampleDialog_ = ExampleDialog::Save;
+			}
+			if (ImGui::BeginMenu("Supprimer un exemple", userShown)) {
+				for (const ExampleLibrary::Example& e : examples_.items()) {
+					if (e.user && ImGui::MenuItem(e.label.c_str())) { exampleToRemove_ = e.label; exampleDialog_ = ExampleDialog::Remove; }
+				}
+				ImGui::EndMenu();
 			}
 			ImGui::EndMenu();
 		}

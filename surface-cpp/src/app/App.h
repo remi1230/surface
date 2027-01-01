@@ -8,6 +8,7 @@
 #include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>
 
+#include "core/Examples.h"
 #include "core/Favorites.h"
 #include "core/Forms.h"
 #include "core/History.h"
@@ -87,6 +88,8 @@ private:
 	void redo();
 	void handleShortcuts();
 	void drawMenuBar();
+	/// Fenêtres « Enregistrer comme exemple » et « Supprimer l'exemple » (menu Fichier > Exemples).
+	void drawExampleDialogs();
 	void drawHistoryBar();
 	void notify(const std::string& message, bool error = false);
 	void drawNotification(double now);
@@ -148,7 +151,7 @@ private:
 
 	// Shaders de déformation (normalShaders) et leur éditeur.
 	ShaderLibrary deformShaders_;
-	ShaderEditor deformEditor_{"Shader de déformation", 60.0f};
+	ShaderEditor deformEditor_{"Shader de déformation", 60.0f, "shader de déformation"};
 	bool showDeformEditor_ = false;
 	int deformShaderIndex_ = 0;
 	std::string deformHeader_;   ///< normalShaderHeader, affiché autour du code
@@ -156,7 +159,7 @@ private:
 
 	// Maillages GLSL (geometryShaders) et leur éditeur.
 	ShaderLibrary geometryShaders_;
-	ShaderEditor geometryEditor_{"Éditeur de maillage", 120.0f};
+	ShaderEditor geometryEditor_{"Éditeur de maillage", 120.0f, "maillage"};
 	bool showGeometryEditor_ = false;
 	int geometryShaderIndex_ = 0;
 	std::string importedName_;   ///< Fichier OBJ affiché (vide : surface des équations)
@@ -168,6 +171,14 @@ private:
 	std::unique_ptr<SceneHelpers> helpers_;
 	struct ImFont* codeFont_ = nullptr;
 	glm::vec3 importCenter_{0.0f};   ///< Centre de la boîte englobante du maillage importé
+
+	// Exemples du menu Fichier
+	ExampleLibrary examples_;
+	enum class ExampleDialog { None, Save, Remove };
+	ExampleDialog exampleDialog_ = ExampleDialog::None;   ///< Fenêtre à ouvrir à l'image suivante
+	std::string exampleName_;          ///< Nom saisi pour l'enregistrement
+	std::string exampleToRemove_;
+	std::string lastUserExample_;      ///< Dernier de tes exemples chargé ou enregistré (nom proposé)
 
 	// Scène et historique
 	SceneMeta sceneMeta_;          ///< Dernière scène importée (clés inconnues conservées)

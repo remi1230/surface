@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cmath>
 
+#include <string>
+
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <imgui_stdlib.h>
 
 /// Demande de ramener toutes les fenêtres dans la fenêtre principale : nombre d'images
 /// restantes (la demande peut venir après l'affichage des fenêtres dans l'image courante).
@@ -171,4 +174,67 @@ inline bool wheelInt(int& value, int step, int min, int max) {
 	if (next == value) return false;
 	value = next;
 	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Fenêtres modales : nom à saisir, confirmation
+// ---------------------------------------------------------------------------
+
+enum class DialogResult { None, Ok, Cancel };
+
+/// `text` sans les espaces du début et de la fin.
+inline std::string trimmed(const std::string& text) {
+	const size_t a = text.find_first_not_of(" \t\r\n");
+	if (a == std::string::npos) return "";
+	return text.substr(a, text.find_last_not_of(" \t\r\n") + 1 - a);
+}
+
+namespace detail {
+inline bool beginDialog(const char* title) {
+	const ImGuiViewport* viewport = ImGui::GetMainViewport();
+	ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f, viewport->WorkPos.y + viewport->WorkSize.y * 0.4f),
+		ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+	return ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings);
+}
+} // namespace detail
+
+/**
+ * Fenêtre modale qui demande un nom, ouverte par ImGui::OpenPopup(title) : Entrée ou le bouton
+ * `ok` valident un nom non vide (rendu sans espaces autour), Échap ou « Annuler » ferment.
+ * `note` : avertissement sous le champ ; `okEnabled` : validation permise.
+ */
+inline DialogResult nameDialog(const char* title, std::string& name, const char* prompt, const char* ok,
+	const std::string& note = "", bool okEnabled = true) {
+	if (!detail::beginDialog(title)) return DialogResult::None;
+	DialogResult result = DialogResult::None;
+	ImGui::TextUnformatted(prompt);
+	if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+	ImGui::SetNextItemWidth(380.0f);
+	const bool enter = ImGui::InputText("##name", &name, ImGuiInputTextFlags_EnterReturnsTrue);
+	if (!note.empty()) ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1.0f), "%s", note.c_str());
+	const bool valid = okEnabled && !trimmed(name).empty();
+	ImGui::BeginDisabled(!valid);
+	if (ImGui::Button(ok) || (enter && valid)) result = DialogResult::Ok;
+	ImGui::EndDisabled();
+	ImGui::SameLine();
+	if (ImGui::Button("Annuler") || ImGui::IsKeyPressed(ImGuiKey_Escape)) result = DialogResult::Cancel;
+	if (result == DialogResult::Ok) name = trimmed(name);
+	if (result != DialogResult::None) ImGui::CloseCurrentPopup();
+	ImGui::EndPopup();
+	return result;
+}
+
+/// Fenêtre modale de confirmation, ouverte par ImGui::OpenPopup(title) : `ok` ou Entrée, Échap ou « Annuler ».
+inline DialogResult confirmDialog(const char* title, const std::string& message, const char* ok) {
+	if (!detail::beginDialog(title)) return DialogResult::None;
+	DialogResult result = DialogResult::None;
+	ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.0f);
+	ImGui::TextUnformatted(message.c_str());
+	ImGui::PopTextWrapPos();
+	if (ImGui::Button(ok) || ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) result = DialogResult::Ok;
+	ImGui::SameLine();
+	if (ImGui::Button("Annuler") || ImGui::IsKeyPressed(ImGuiKey_Escape)) result = DialogResult::Cancel;
+	if (result != DialogResult::None) ImGui::CloseCurrentPopup();
+	ImGui::EndPopup();
+	return result;
 }

@@ -1,11 +1,13 @@
 // Enregistrement des shaders de l'utilisateur : modification, rechargement,
 // rétablissement, duplication et suppression, dans un fichier temporaire.
+// Création, renommage (noms uniques), suppression des shaders d'origine et leur restauration.
 // Favoris de la galerie (enregistrement, renommage) et recherche par nom.
 
 #include <cstdio>
 #include <filesystem>
 
 #include "core/Favorites.h"
+#include "core/FragmentGLSL.h"
 #include "core/ShaderLibrary.h"
 
 #define CHECK(cond) do { if (!(cond)) { std::printf("ÉCHEC ligne %d : %s\n", __LINE__, #cond); return 1; } } while (0)
@@ -42,6 +44,52 @@ int main() {
 	clean.load(builtin, user);
 	CHECK(clean.size() == count && !clean.isModified(0));
 
+	// ---- Création, renommage, suppression ----
+	{
+		ShaderLibrary crud;
+		crud.load(builtin, user);
+		const std::string first = crud.name(0), second = crud.name(1);
+		const size_t created = crud.create("Mon shader", "\n    // brouillon\n    col = vec3(1.0);\n");
+		CHECK(created == count && crud.name(created) == "Mon shader" && crud.isUserCreated(created));
+		CHECK(shaderName(crud.entry(created), 0) == "Mon shader");   // le premier commentaire suit
+		CHECK(crud.name(crud.create("Mon shader", "col = vec3(0.5);")) == "Mon shader 2");   // nom unique
+		CHECK(shaderName(crud.entry(count + 1), 0) == "Mon shader 2");
+		CHECK(crud.name(crud.duplicate(created)) == "Mon shader (copie)");
+
+		crud.rename(0, "Premier");                   // shader d'origine renommé
+		CHECK(crud.name(0) == "Premier" && crud.isModified(0) && shaderName(crud.entry(0), 0) == "Premier");
+		crud.rename(1, "Premier");                   // nom pris : rendu unique
+		CHECK(crud.name(1) == "Premier 2");
+		crud.rename(created, "Renommé");
+		CHECK(crud.name(created) == "Renommé" && shaderName(crud.entry(created), 0) == "Renommé");
+		crud.setEntry(created, crud.entry(created) + "    col *= 0.5;\n");
+		CHECK(crud.name(created) == "Renommé");      // Ctrl+S garde le nom du commentaire
+		CHECK(crud.find("Renommé") == int(created) && crud.find("absent") == -1);
+
+		crud.remove(2);                              // shader d'origine : retiré de la liste
+		CHECK(crud.size() == count + 3 - 1 && crud.deletedCount() == 1);
+
+		ShaderLibrary reloaded;                      // tout survit au redémarrage
+		reloaded.load(builtin, user);
+		CHECK(reloaded.size() == count + 2 && reloaded.deletedCount() == 1);
+		CHECK(reloaded.name(0) == "Premier" && reloaded.name(1) == "Premier 2" && reloaded.find("Renommé") >= 0);
+		CHECK(reloaded.find("Mon shader 2") >= 0 && reloaded.find("Mon shader (copie)") >= 0);
+
+		reloaded.rename(1, second);                  // nom d'origine rendu : code d'origine aussi
+		CHECK(!reloaded.isModified(1));
+		reloaded.remove(0);                          // supprimé en gardant son renommage
+		reloaded.restoreDeleted();
+		CHECK(reloaded.deletedCount() == 0 && reloaded.size() == count + 3);
+		CHECK(reloaded.name(0) == "Premier" && reloaded.isModified(0));   // revenu à sa place, renommé
+		reloaded.revert(0);
+		CHECK(reloaded.name(0) == first && !reloaded.isModified(0));
+
+		while (reloaded.size() > 1) reloaded.remove(0);
+		reloaded.remove(0);                          // le dernier shader reste
+		CHECK(reloaded.size() == 1);
+		reloaded.restoreDeleted();
+		CHECK(reloaded.size() == count + 1);         // les shaders d'origine, et le dernier shader créé (gardé)
+	}
 	std::filesystem::remove(user);
 
 	// ---- Favoris ----

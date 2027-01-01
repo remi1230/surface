@@ -87,8 +87,22 @@ l'éditeur) remplace la liste des noms :
 
 « Éditer le shader... » ouvre l'éditeur GLSL : Ctrl+S compile, les erreurs sont marquées
 à leur ligne, et un shader qui compile est enregistré dans
-`~/.local/share/surface/fragment_shaders.json` (modifications et créations ; les originaux
-ne sont jamais réécrits, « Rétablir l'original » annule une modification).
+`~/.local/share/surface/fragment_shaders.json` (les originaux ne sont jamais réécrits).
+
+Les trois éditeurs (shaders couleur, déformation, maillage) gèrent leur liste comme ceux de la
+version web :
+- **Nouveau...** demande un nom et part d'un modèle (celui du web ; pour un maillage, le code de
+  l'éditeur) ; **Dupliquer** copie le shader affiché ;
+- **Ctrl+S** enregistre les modifications ; **Renommer...** change le nom (une fois les
+  modifications appliquées), réécrit dans le premier commentaire du code pour que les scènes qui
+  exportent ce code le retrouvent ; les favoris suivent ;
+- **Supprimer...** (confirmé) : un shader créé est supprimé définitivement ; un shader d'origine
+  est seulement retiré de la liste, et **Restaurer les supprimés** le remet à sa place, avec ses
+  modifications. Le dernier shader reste ;
+- **Rétablir l'original** rend le code et le nom d'origine d'un shader modifié ou renommé.
+
+Les noms restent uniques (un nom déjà pris devient « nom 2 ») : ils servent de clé aux
+modifications et aux favoris.
 
 Dans les éditeurs de code (shaders couleur, déformation, maillage) : **Ctrl+D** duplique la ligne
 du curseur, ou la sélection (la copie est alors sélectionnée), en une seule modification
@@ -105,7 +119,12 @@ l'équation de déformation, et est enregistré dans `~/.local/share/surface/nor
 
 - **Fichier > Ouvrir une scène** (Ctrl+O) lit les JSON de la version web (mêmes règles
   qu'`applyImportedJSON`), **Fichier > Exemples** propose les 11 scènes d'exemple, et
-  **Enregistrer la scène** (Ctrl+S) écrit un JSON que la version web sait relire. Les réglages
+  **Enregistrer la scène** (Ctrl+S) écrit un JSON que la version web sait relire.
+- **Mes exemples** : **Fichier > Exemples > Enregistrer la scène comme exemple...** l'ajoute au
+  menu, sous les exemples d'origine (`~/.local/share/surface/examples/<nom>.json`). Un nom déjà
+  pris propose de remplacer l'exemple (le nom proposé est celui du dernier de tes exemples
+  chargé) ; **Supprimer un exemple** retire l'un des tiens, après confirmation. Les exemples
+  d'origine ne se suppriment pas. Les réglages
   propres à la version C++ (couleurs, lampe, caméra, ordre de symétrie...) vont dans la clé
   `surfaceCpp`, ignorée par le web ; les clés inconnues d'une scène importée sont conservées.
 - **Exporter en OBJ / STL** : le maillage affiché est relu sur le GPU (transform feedback),
@@ -207,12 +226,15 @@ ctest --test-dir build --output-on-failure
   (`expression_cases.json`).
 - `forms_compile` : chaque forme, chacun des 226 shaders couleur et les shaders de déformation
   doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
-- `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés ; favoris
+- `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés ; création,
+  renommage (noms uniques, premier commentaire réécrit), suppression des shaders d'origine et leur
+  restauration avec leurs changements, le dernier shader gardé ; favoris
   (enregistrement, renommage) et recherche de la galerie (mots, casse, accents).
 - `gallery` : sur un shader couleur sur six (et Skeleton, le plus clairsemé), chaque vignette
   montre la surface, et elles diffèrent d'un shader à l'autre ; une scène changée redessine sans recompiler, une équation changée
   recompile ; les vignettes affichées passent en premier ; vignettes en lancer de rayons.
-- `scene` : lecture et aller-retour sans perte des 11 scènes d'exemple, historique.
+- `scene` : lecture et aller-retour sans perte des 11 scènes d'exemple, historique ; exemples de
+  l'utilisateur (enregistrés, triés, remplacés, nom invalide refusé, supprimés ; ceux d'origine restent).
 - `implicit` : chaque surface implicite prédéfinie se maille sur le GPU ; la sphère et le tore
   sont fermés, orientés de façon cohérente et de caractéristique d'Euler 2 et 0 ; normales,
   symétrie et erreurs de notation. En lancer de rayons, chaque forme et les 226 shaders couleur

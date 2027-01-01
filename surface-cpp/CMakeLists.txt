@@ -80,6 +80,7 @@ add_library(surface_core STATIC
 	src/core/ObjImport.cpp
 	src/core/Walk.cpp
 	src/core/Favorites.cpp
+	src/core/Examples.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json)

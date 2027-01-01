@@ -1,8 +1,11 @@
-// Scènes JSON (format de la version web) et historique annuler / refaire.
+// Scènes JSON (format de la version web), historique annuler / refaire, et exemples du menu
+// Fichier > Exemples (ceux d'origine, puis les tiens : enregistrés, remplacés, supprimés).
 
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 
+#include "core/Examples.h"
 #include "core/History.h"
 #include "core/Scene.h"
 
@@ -110,6 +113,44 @@ int main() {
 		CHECK(s3 && *s3 == c && h.canRedo());
 		h.commit(b, 30.0);   // un nouveau changement vide la pile « refaire »
 		CHECK(!h.canRedo());
+	}
+
+	// ---- Exemples : ceux d'origine, puis les tiens ----
+	{
+		const auto userDir = std::filesystem::temp_directory_path() / "surface_test_examples";
+		std::filesystem::remove_all(userDir);
+		ExampleLibrary examples;
+		examples.load(SURFACE_DATA_DIR "/examples", userDir.string());   // dossier absent : aucun des tiens
+		CHECK(examples.items().size() == files.size() && !examples.items().front().user);
+		CHECK(examples.items()[1].label == "Dynamic Klein Bottle");
+
+		std::ifstream in(std::string(SURFACE_DATA_DIR) + "/examples/" + files.front());
+		json scene = json::parse(in);
+		const std::string path = examples.save("Mon été", scene);
+		CHECK(std::filesystem::exists(path) && examples.hasUser("Mon été") && !examples.hasUser("Disco"));
+		examples.save("Autre", scene);
+		CHECK(examples.items().size() == files.size() + 2);
+		CHECK(examples.items()[files.size()].label == "Autre" && examples.items()[files.size()].user);   // triés par nom
+
+		scene["textInputX"] = "2cucv";
+		examples.save("Mon été", scene);             // même nom : remplacé
+		CHECK(examples.items().size() == files.size() + 2);
+		std::ifstream saved(path);
+		SurfaceParams p; ShadingParams s; SceneMeta m;
+		applySceneJson(json::parse(saved), p, s, m);
+		CHECK(p.textInputX == "2cucv");
+
+		bool refused = false;
+		try { examples.save("a/b", scene); } catch (const std::exception&) { refused = true; }
+		CHECK(refused && ExampleLibrary::fileName("..").empty() && ExampleLibrary::fileName("").empty());
+
+		examples.remove("Mon été");
+		examples.remove("Disco");                    // exemple d'origine : rien n'est supprimé
+		CHECK(!std::filesystem::exists(path) && examples.items().size() == files.size() + 1);
+		ExampleLibrary reloaded;
+		reloaded.load(SURFACE_DATA_DIR "/examples", userDir.string());
+		CHECK(reloaded.items().size() == files.size() + 1 && reloaded.hasUser("Autre"));
+		std::filesystem::remove_all(userDir);
 	}
 
 	std::printf("scènes et historique : OK (%zu exemples)\n", files.size());

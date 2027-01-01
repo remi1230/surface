@@ -15,7 +15,10 @@ struct ShaderEditorActions {
 	bool compile = false;     ///< Ctrl+S ou bouton : compiler puis enregistrer le texte
 	bool revert = false;      ///< Rétablir la version d'origine
 	bool duplicate = false;
-	bool remove = false;
+	bool remove = false;      ///< Supprimer (confirmé)
+	std::string create;       ///< Nom d'un nouveau shader (vide : rien)
+	std::string rename;       ///< Nouveau nom du shader affiché (vide : rien)
+	bool restoreDeleted = false;   ///< Restaurer les shaders d'origine supprimés
 	int select = -1;          ///< Autre shader choisi dans la liste
 	bool openGallery = false; ///< Bouton du nom, quand la galerie remplace la liste
 };
@@ -30,8 +33,9 @@ struct ShaderEditorActions {
 class ShaderEditor {
 public:
 	/// `title` : titre (et identifiant ImGui) de la fenêtre ; `rightOffset` : décalage
-	/// horizontal de la première ouverture, pour ne pas empiler deux éditeurs.
-	ShaderEditor(std::string title, float rightOffset = 0.0f);
+	/// horizontal de la première ouverture, pour ne pas empiler deux éditeurs ; `noun` : ce que
+	/// contient la liste, au singulier (« shader », « maillage »), pour les boutons et messages.
+	ShaderEditor(std::string title, float rightOffset = 0.0f, std::string noun = "shader");
 	~ShaderEditor();
 
 	void setReference(const std::string& text);
@@ -63,6 +67,8 @@ private:
 
 	std::string title_;
 	float rightOffset_ = 0.0f;
+	std::string noun_;
+	std::string nameBuffer_;   ///< Nom saisi dans « Nouveau » ou « Renommer »
 	std::unique_ptr<TextEditor> editor_;
 	std::unique_ptr<TextEditor> reference_;
 	std::vector<ShaderError> errors_;

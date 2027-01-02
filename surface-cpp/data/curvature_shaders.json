@@ -1,0 +1,22 @@
+[
+	{
+		"name": "Courbure de Gauss",
+		"entry": "\n    //Courbure de Gauss\n    // Bleu : selle (K < 0), rouge : bol (K > 0), clair : K ≈ 0. Échelle : section Courbure.\n    float k = curvK() / (curvScale * curvScale);\n    k = k / (1.0 + 0.25 * abs(k)) * 1.25;\n    col = k < 0.0 ? mix(vec3(0.86), vec3(0.13, 0.30, 0.78), min(-k, 1.0))\n                  : mix(vec3(0.86), vec3(0.78, 0.10, 0.12), min(k, 1.0));\n"
+	},
+	{
+		"name": "Indice de forme",
+		"entry": "\n    //Indice de forme\n    // Koenderink : creux (bleu), gouttière (cyan), selle (clair), crête (orange), dôme (rouge).\n    float x = (curvShape() + 1.0) * 2.0;\n    vec3 c0 = vec3(0.13, 0.30, 0.78), c1 = vec3(0.25, 0.74, 0.82), c2 = vec3(0.90, 0.90, 0.82);\n    vec3 c3 = vec3(0.95, 0.60, 0.18), c4 = vec3(0.78, 0.10, 0.12);\n    col = x < 1.0 ? mix(c0, c1, x) : x < 2.0 ? mix(c1, c2, x - 1.0) : x < 3.0 ? mix(c2, c3, x - 2.0) : mix(c3, c4, x - 3.0);\n    // Points presque plats : gris.\n    col = mix(vec3(0.55), col, smoothstep(0.02, 0.08, curvedness() / curvScale));\n"
+	},
+	{
+		"name": "Gravure principale",
+		"entry": "\n    //Gravure principale\n    // Hachures le long des directions principales, plus serrées où la surface est courbée.\n    // P : densité des traits, Q : contraste.\n    vec3 d = curvDir();\n    float dens = P * 0.08 * (0.6 + 0.8 * clamp(curvedness() / curvScale, 0.0, 1.5));\n    float a = dot(vWorldPosition, d) * dens;\n    float b = dot(vWorldPosition, normalize(cross(vNormal, d) + 1e-6)) * dens;\n    float la = abs(fract(a) - 0.5) / max(fwidth(a), 1e-4);\n    float lb = abs(fract(b) - 0.5) / max(fwidth(b), 1e-4);\n    float ink = max(1.0 - smoothstep(0.8, 1.8, la), (1.0 - smoothstep(0.8, 1.8, lb)) * step(curvK(), 0.0));\n    col = mix(vec3(0.96, 0.93, 0.86), vec3(0.12, 0.10, 0.09), ink * clamp(Q / 64.0, 0.2, 1.0));\n"
+	},
+	{
+		"name": "Relief de courbure",
+		"entry": "\n    //Relief de courbure\n    // La couleur du maillage, éclaircie sur les bosses (H > 0) et assombrie dans les creux.\n    float h = clamp(curvH() / curvScale, -1.5, 1.5);\n    col = meshBg * (1.0 + 0.55 * h) + vec3(0.08) * max(h, 0.0);\n    col = mix(col, meshFg, 0.25 * smoothstep(0.9, 1.4, abs(curvK()) / (curvScale * curvScale)));\n"
+	},
+	{
+		"name": "Isolignes de courbure moyenne",
+		"entry": "\n    //Isolignes de courbure moyenne\n    // Lignes de niveau de H (P : nombre de lignes par unité d'échelle), sur la couleur du maillage ;\n    // les lignes paraboliques (K = 0) en noir.\n    float f = curvH() / curvScale * max(P / 16.0, 0.5);\n    float iso = 1.0 - smoothstep(0.7, 1.5, abs(fract(f + 0.5) - 0.5) / max(fwidth(f), 1e-4));\n    float k = curvK() / (curvScale * curvScale);\n    float parabolic = 1.0 - smoothstep(0.7, 1.5, abs(k) / max(fwidth(k), 1e-6));\n    col = mix(meshBg, meshFg, iso * 0.8);\n    col = mix(col, vec3(0.02), parabolic);\n"
+	}
+]

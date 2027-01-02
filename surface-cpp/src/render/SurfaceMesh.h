@@ -72,6 +72,19 @@ public:
 	uint32_t implicitTriangles() const { return implicit_.indexCount() / 3; }
 	const std::string& implicitLimit() const { return implicit_.limitMessage(); }
 
+	/// Section Courbure active : les courbures sont calculées même si le shader couleur ne s'en
+	/// sert pas (recompile si l'état change). Renvoie false si la recompilation échoue.
+	bool setCurvatureDisplay(const SurfaceParams& params, bool on);
+	/// Le programme affiché calcule les courbures (section Courbure, ou shader qui les lit).
+	bool curvatureCompiled() const { return curvatureCompiled_; }
+	/**
+	 * Relit sur le GPU les courbures (K, H, κ1, κ2) de chaque sommet de la première copie, dans
+	 * l'ordre des sommets de captureGeometry. En lancer de rayons, ce sont celles du maillage
+	 * implicite, calculé en parallèle. Renvoie false et remplit `error` en cas d'échec.
+	 */
+	bool captureCurvature(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
+		const OrbitCamera& camera, std::vector<glm::vec4>& out, std::string& error);
+
 	/// Texte d'éditeur correspondant à une entrée stockée.
 	std::string editorSourceFor(const std::string& entry);
 
@@ -130,11 +143,12 @@ private:
 	int applyUniforms(ShaderProgram& prog, const SurfaceParams& params, const ShadingParams& shading,
 		const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection);
 	void ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, int checkerboardNbSteps);
-	/// Shader couleur assemblé pour le maillage (`code` : équations exposées au code couleur).
-	std::string meshFragment(const EditorParts& parts, const std::string& code, bool implicit) const;
+	/// Shader couleur assemblé pour le maillage (`code` : équations exposées au code couleur ;
+	/// `curvature` : courbures calculées, CURVATURE).
+	std::string meshFragment(const EditorParts& parts, const std::string& code, bool implicit, bool curvature) const;
 	/// Programme du lancer de rayons pour un shader couleur et un champ f(x, y, z) ;
 	/// erreurs dans fragmentErrors_ ou error_.
-	bool buildRayProgram(ShaderProgram& prog, const EditorParts& parts, const std::string& field, const std::string& code);
+	bool buildRayProgram(ShaderProgram& prog, const EditorParts& parts, const std::string& field, const std::string& code, bool curvature);
 	/// Dessine avec `prog` : programme du maillage, ou du lancer de rayons si `rayMarch`.
 	void drawWith(ShaderProgram& prog, bool rayMarch, const SurfaceParams& params, const ShadingParams& shading,
 		const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection);
@@ -159,6 +173,10 @@ private:
 	std::string builtPositionCode_;
 	std::string builtImplicitField_;
 	bool builtRayMarch_ = false;
+	ShaderProgram curvatureProbe_;     ///< Relecture des courbures (transform feedback)
+	std::string curvatureProbeSource_;
+	bool curvatureDisplay_ = false;    ///< Section Courbure active
+	bool curvatureCompiled_ = false;   ///< Le programme affiché a CURVATURE
 	std::vector<uint32_t> indices_;   ///< Copie CPU des indices (pour l'export)
 
 	unsigned geometryVersion_ = 0;

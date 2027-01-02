@@ -250,6 +250,11 @@ bool usesEquation(const std::string& code) {
 	return std::regex_search(code, re);
 }
 
+bool usesCurvature(const std::string& code) {
+	static const std::regex re(R"(\b(?:curv(?:K|H|K1|K2|Dir|Shape|Scale)|curvedness)\b)");
+	return std::regex_search(code, re);
+}
+
 std::string composeFragmentShader(const std::string& fragTemplate, const EditorParts& parts,
 	const std::string& positionCode) {
 	const std::string code = parts.rawFuncs + parts.rawBody;

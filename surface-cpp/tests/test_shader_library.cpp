@@ -90,6 +90,18 @@ int main() {
 		reloaded.restoreDeleted();
 		CHECK(reloaded.size() == count + 1);         // les shaders d'origine, et le dernier shader créé (gardé)
 	}
+	// ---- Catalogue complémentaire (shaders de courbure), d'origine comme les autres ----
+	{
+		ShaderLibrary extended;
+		extended.load(builtin, user, SURFACE_DATA_DIR "/curvature_shaders.json");
+		const size_t extra = extended.size() - (count + 1);   // + le shader créé gardé plus haut
+		CHECK(extra >= 5 && extended.find("Courbure de Gauss") >= 0);
+		const size_t gauss = size_t(extended.find("Courbure de Gauss"));
+		CHECK(!extended.isUserCreated(gauss) && !extended.isModified(gauss));
+		extended.remove(gauss);
+		extended.restoreDeleted();                   // revient, catalogue complémentaire compris
+		CHECK(extended.find("Courbure de Gauss") == int(gauss) && extended.deletedCount() == 0);
+	}
 	std::filesystem::remove(user);
 
 	// ---- Favoris ----

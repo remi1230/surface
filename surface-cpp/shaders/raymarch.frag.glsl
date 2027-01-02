@@ -25,39 +25,20 @@ vec3 vWorldPosition;
 vec3 vNormal;
 vec2 vUV;
 vec2 vUVParams;
+#ifdef CURVATURE
+vec4 vCurvature;   // K, H, κ1, κ2
+vec3 vCurvDir;     // direction principale de κ1 (repère monde)
+#endif
 void shadeSurface();
 
 #include "utils.glsl"
 
-/// Puissance qui garde le signe d'une base négative pour un exposant impair (comme le maillage).
-float ipow(float b, float e) {
-	float r = pow(abs(b), e);
-	return (b < 0.0 && mod(e, 2.0) == 1.0) ? -r : r;
-}
+#include "implicit_field.glsl"
 
-float userField(vec3 p) {
-	float x = p.x;
-	float y = p.y;
-	float z = p.z;
-	float u = atan(y, x);
-	float v = atan(z, length(p.xy));
-	gx = x; gy = y; gz = z; gu = u; gv = v;
-	gxN = 0.0; gyN = 0.0; gzN = 0.0;
-	return //@IMPLICIT_CODE@;
-}
-
-/// f sans valeur indéfinie : un NaN compte comme l'extérieur.
-float field(vec3 p) {
-	float f = userField(p);
-	return isnan(f) ? 1.0e20 : f;
-}
-
-vec3 fieldGradient(vec3 p, float h) {
-	return vec3(
-		field(p + vec3(h, 0.0, 0.0)) - field(p - vec3(h, 0.0, 0.0)),
-		field(p + vec3(0.0, h, 0.0)) - field(p - vec3(0.0, h, 0.0)),
-		field(p + vec3(0.0, 0.0, h)) - field(p - vec3(0.0, 0.0, h)));
-}
+#ifdef CURVATURE
+#include "curvature.glsl"
+uniform vec2 uCurvStep;    // x : pas des dérivées secondes de f
+#endif
 
 void main() {
 	// Rayon en coordonnées de la surface (avant la matrice monde).
@@ -116,6 +97,15 @@ void main() {
 	vNormal = normalize((world * vec4(n, 0.0)).xyz);
 	vUV = vec2(u / 6.28318530717958 + 0.5, v / 3.14159265358979 + 0.5);
 	vUVParams = vec2(u, v);
+#ifdef CURVATURE
+	{
+		vec3 g;
+		mat3 hs = fieldHessian(p, uCurvStep.x, g);
+		vec3 dir;
+		vCurvature = implicitCurvature(g, hs, dir);
+		vCurvDir = dot(dir, dir) > 0.0 ? normalize((world * vec4(dir, 0.0)).xyz) : vec3(0.0);
+	}
+#endif
 
 	vec4 clip = worldViewProjection * vec4(p, 1.0);
 	gl_FragDepth = clamp(clip.z / clip.w * 0.5 + 0.5, 0.0, 1.0);

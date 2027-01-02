@@ -22,6 +22,8 @@ public:
 
 	/// Ruban de la trace : partie visible pleine, partie cachée par la surface atténuée.
 	void drawTrace(const std::vector<Walk::RibbonVertex>& ribbon, const glm::mat4& viewProjection);
+	/// Même rendu, d'une couleur donnée (lignes de courbure).
+	void drawRibbon(const std::vector<Walk::RibbonVertex>& ribbon, const glm::vec3& color, const glm::mat4& viewProjection);
 
 	/// Cône de l'avatar (pointe vers l'avant), dans la vue de la mini-carte.
 	void drawAvatar(const Walk::Walker& w, const Walk::CameraPose& pose, const glm::mat4& viewProjection);

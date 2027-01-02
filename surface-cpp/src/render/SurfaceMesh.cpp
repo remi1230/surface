@@ -1,6 +1,7 @@
 #include "render/SurfaceMesh.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cctype>
 #include <cstdint>
 #include <regex>
@@ -79,10 +80,17 @@ std::string prefixDefinitions(const std::string& src, const std::string& prefix)
 	return out;
 }
 
+/// `src` avec `#define name` juste après la ligne #version.
+std::string withDefine(std::string src, const char* name, bool on = true) {
+	if (on) replaceFirst(src, "#version 460 core\n", std::string("#version 460 core\n#define ") + name + "\n");
+	return src;
+}
+
 /// Le shader couleur de l'éditeur devient une fonction shadeSurface() dont les entrées
 /// (vPosition, vNormal...) sont des globales renseignées par le lancer de rayons.
 std::string asShadeFunction(std::string src) {
-	for (const char* input : {"in vec3 vPosition;", "in vec3 vWorldPosition;", "in vec3 vNormal;", "in vec2 vUV;", "in vec2 vUVParams;"})
+	for (const char* input : {"in vec3 vPosition;", "in vec3 vWorldPosition;", "in vec3 vNormal;", "in vec2 vUV;", "in vec2 vUVParams;",
+			"in vec4 vCurvature;", "in vec3 vCurvDir;"})
 		replaceFirst(src, input, input + 3);
 	replaceFirst(src, "void main() {", "void shadeSurface() {");
 	return src;
@@ -208,6 +216,8 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	if (implicit) replaceFirst(vertexSrc, "#version 460 core\n", "#version 460 core\n#define IMPLICIT_MESH\n");
 	replaceFirst(vertexSrc, "//@DEFORMATION_CODE@",
 		buildDeformationGLSL(params, deformCode_ ? &*deformCode_ : nullptr, deformLine_, &equationErrors));
+	// Le champ f sert aussi au vertex shader du maillage implicite, pour ses courbures.
+	if (implicit) replaceFirst(vertexSrc, "//@IMPLICIT_CODE@", implicitField);
 
 	// Une équation mal écrite n'est pas compilée : l'ancien affichage reste, l'erreur est située dans son champ.
 	equationErrors_ = std::move(equationErrors);
@@ -229,16 +239,19 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 
 	// Comme createFragmentShader : l'équation n'est exposée au code couleur que s'il
 	// l'utilise, avec repli sur des accesseurs neutres si elle ne compile pas dans cet étage.
-	bool ok = program_.build(vertexSrc, meshFragment(parts_, positionCode_, implicit));
+	// Courbures calculées si la section Courbure affiche quelque chose ou si le code couleur les lit.
+	const bool curvature = curvatureDisplay_ || usesCurvature(parts_.rawFuncs + parts_.rawBody);
+	const std::string displayVertex = withDefine(vertexSrc, "CURVATURE", curvature);
+	bool ok = program_.build(displayVertex, meshFragment(parts_, positionCode_, implicit, curvature));
 	if (!ok && program_.failedStage() == ShaderProgram::Stage::Fragment && usesEquation(parts_.rawFuncs + parts_.rawBody))
-		ok = program_.build(vertexSrc, meshFragment(parts_, "", implicit));
+		ok = program_.build(displayVertex, meshFragment(parts_, "", implicit, curvature));
 
 	error_.clear();
 	fragmentErrors_.clear();
 	deformErrors_.clear();
 	positionErrors_.clear();
 	// Lancer de rayons : le même shader couleur, lié au shader qui cherche la surface.
-	if (ok && rayMarchMode(params) && !buildRayProgram(rayProgram_, parts_, implicitField, positionCode_)) return false;
+	if (ok && rayMarchMode(params) && !buildRayProgram(rayProgram_, parts_, implicitField, positionCode_, curvature)) return false;
 	if (ok) {
 		if (vertexSrc != vertexSource_ || positionCode_ != builtPositionCode_ || implicitField != builtImplicitField_
 			|| rayMarchMode(params) != builtRayMarch_) ++previewVersion_;
@@ -246,6 +259,7 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 		builtPositionCode_ = positionCode_;
 		builtImplicitField_ = implicitField;
 		builtRayMarch_ = rayMarchMode(params);
+		curvatureCompiled_ = curvature;
 		++geometryVersion_;
 		return true;
 	}
@@ -265,17 +279,15 @@ bool SurfaceMesh::rebuild(const SurfaceParams& params) {
 	return false;
 }
 
-std::string SurfaceMesh::meshFragment(const EditorParts& parts, const std::string& code, bool implicit) const {
+std::string SurfaceMesh::meshFragment(const EditorParts& parts, const std::string& code, bool implicit, bool curvature) const {
 	// Maillage implicite : le shader couleur calcule u, v lui-même (IMPLICIT_MESH).
-	std::string src = composeFragmentShader(fragmentTemplate_, parts, code);
-	if (implicit) replaceFirst(src, "#version 460 core\n", "#version 460 core\n#define IMPLICIT_MESH\n");
-	return src;
+	return withDefine(withDefine(composeFragmentShader(fragmentTemplate_, parts, code), "IMPLICIT_MESH", implicit), "CURVATURE", curvature);
 }
 
-bool SurfaceMesh::buildRayProgram(ShaderProgram& prog, const EditorParts& parts, const std::string& field, const std::string& code) {
-	std::string ray = rayFragmentTemplate_;
+bool SurfaceMesh::buildRayProgram(ShaderProgram& prog, const EditorParts& parts, const std::string& field, const std::string& code, bool curvature) {
+	std::string ray = withDefine(rayFragmentTemplate_, "CURVATURE", curvature);
 	replaceFirst(ray, "//@IMPLICIT_CODE@", field);
-	const std::string color = asShadeFunction(composeFragmentShader(fragmentTemplate_, parts, code));
+	const std::string color = asShadeFunction(withDefine(composeFragmentShader(fragmentTemplate_, parts, code), "CURVATURE", curvature));
 	if (prog.build(rayVertexTemplate_, {color, prefixDefinitions(ray, "rm_")})) return true;
 	if (prog.failedFragment() == 0) fragmentErrors_ = parseShaderLog(prog.failedLog());
 	else error_ = "Lancer de rayons : " + prog.lastError();
@@ -291,20 +303,29 @@ bool SurfaceMesh::buildPreview(const std::string& entry, ShaderProgram& out) {
 		// buildRayProgram renseigne les erreurs de la surface : on les garde intactes.
 		const std::vector<ShaderError> fragmentErrors = fragmentErrors_;
 		const std::string error = error_;
-		const bool ok = buildRayProgram(out, parts, builtImplicitField_, builtPositionCode_);
+		const bool ok = buildRayProgram(out, parts, builtImplicitField_, builtPositionCode_, usesCurvature(parts.rawFuncs + parts.rawBody));
 		fragmentErrors_ = fragmentErrors;
 		error_ = error;
 		return ok;
 	}
 	const bool implicit = vertexSource_.find("#define IMPLICIT_MESH\n") != std::string::npos;
-	if (out.build(vertexSource_, meshFragment(parts, builtPositionCode_, implicit))) return true;
+	// Un aperçu ne calcule les courbures que si son shader les lit (pas de section Courbure).
+	const bool curvature = usesCurvature(parts.rawFuncs + parts.rawBody);
+	const std::string vertex = withDefine(vertexSource_, "CURVATURE", curvature);
+	if (out.build(vertex, meshFragment(parts, builtPositionCode_, implicit, curvature))) return true;
 	return out.failedStage() == ShaderProgram::Stage::Fragment && usesEquation(parts.rawFuncs + parts.rawBody)
-		&& out.build(vertexSource_, meshFragment(parts, "", implicit));
+		&& out.build(vertex, meshFragment(parts, "", implicit, curvature));
 }
 
 void SurfaceMesh::drawPreview(ShaderProgram& preview, const SurfaceParams& params, const ShadingParams& shading,
 	const ViewState& view, const OrbitCamera& camera, const glm::mat4& projection) {
 	if (preview.valid()) drawWith(preview, builtRayMarch_, params, shading, view, camera, projection);
+}
+
+bool SurfaceMesh::setCurvatureDisplay(const SurfaceParams& params, bool on) {
+	if (on == curvatureDisplay_) return true;
+	curvatureDisplay_ = on;
+	return rebuild(params);
 }
 
 void SurfaceMesh::ensureIndexBuffer(int stepsU, int stepsV, int checkerboard, int checkerboardNbSteps) {
@@ -386,6 +407,20 @@ int SurfaceMesh::applyUniforms(ShaderProgram& prog, const SurfaceParams& params,
 	const bool deformation = deformCode_.has_value()
 		|| params.textInputSymR.find_first_not_of(" \t\r\n") != std::string::npos;
 	prog.set("deformationEnabled", deformation ? 1 : 0);
+
+	// Courbures : pas des dérivées secondes. Surface paramétrée : le pas de la grille (courbures à
+	// l'échelle du maillage), mais jamais moins de 1/64 du domaine : sin et cos des GPU ont une
+	// erreur absolue de l'ordre de 1e-6, divisée par h² dans une dérivée seconde (sur une sphère à
+	// 128 pas, 9 % d'erreur par endroits avec le seul pas de la grille). Implicite : une demi-cellule.
+	const float rangeU = params.u - minU, rangeV = params.v - minV;
+	const glm::vec2 curvStep = implicitMode(params)
+		? glm::vec2(params.implicitBound / float(std::max(params.implicitResolution, 1)))
+		: glm::vec2(std::max(rangeU / float(params.stepsU), rangeU / 64.0f), std::max(rangeV / float(params.stepsV), rangeV / 64.0f));
+	prog.set("uCurvStep", curvStep);
+	prog.set("curvScale", std::max(view.curvature.scale, 1e-6f));
+	prog.set("uCurvMode", int(view.curvature.mode));
+	prog.set("uCurvOverlay", view.curvature.overlayBits());
+	prog.set("uCurvLevels", std::max(view.curvature.levelSpacing, 1e-3f));
 
 	// Blender, vagues, symétrie
 	prog.set("blendU", glm::vec4(params.blenderU, 0.0f));
@@ -555,6 +590,45 @@ bool SurfaceMesh::captureGeometry(const SurfaceParams& params, const ShadingPara
 		const uint32_t offset = uint32_t(c * verticesPerCopy);
 		for (uint32_t idx : meshIndices) out.indices.push_back(idx + offset);
 	}
+	return true;
+}
+
+bool SurfaceMesh::captureCurvature(const SurfaceParams& params, const ShadingParams& shading, const ViewState& view,
+	const OrbitCamera& camera, std::vector<glm::vec4>& out, std::string& error) {
+	if (vertexSource_.empty()) { error = "Aucun maillage compilé."; return false; }
+	const bool implicit = implicitMode(params);
+	if (implicit) implicit_.update(params, shading, view.t);
+	const size_t count = implicit ? size_t(implicit_.vertexCount()) : size_t(params.stepsU + 1) * size_t(params.stepsV + 1);
+	out.clear();
+	if (count == 0) return true;
+
+	// Le programme est gardé tant que le vertex shader ne change pas (relevé à chaque réglage).
+	if (curvatureProbeSource_ != vertexSource_) {
+		static const char* kFragment = "#version 460 core\nout vec4 fragColor;\nvoid main() { fragColor = vec4(0.0); }\n";
+		if (!curvatureProbe_.build(withDefine(vertexSource_, "CURVATURE"), kFragment, {"vCurvature"})) {
+			error = curvatureProbe_.lastError();
+			curvatureProbeSource_.clear();
+			return false;
+		}
+		curvatureProbeSource_ = vertexSource_;
+	}
+	GLuint buffer;
+	glGenBuffers(1, &buffer);
+	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, buffer);
+	glBufferData(GL_TRANSFORM_FEEDBACK_BUFFER, GLsizeiptr(count * sizeof(glm::vec4)), nullptr, GL_STREAM_READ);
+	applyUniforms(curvatureProbe_, params, shading, view, camera, camera.projection(1.0f));
+	glEnable(GL_RASTERIZER_DISCARD);
+	glBindVertexArray(vao_);
+	glBindBufferBase(GL_TRANSFORM_FEEDBACK_BUFFER, 0, buffer);
+	glBeginTransformFeedback(GL_POINTS);
+	glDrawArrays(GL_POINTS, 0, GLsizei(count));   // première copie (gl_InstanceID = 0)
+	glEndTransformFeedback();
+	glBindVertexArray(0);
+	glDisable(GL_RASTERIZER_DISCARD);
+	out.resize(count);
+	glGetBufferSubData(GL_TRANSFORM_FEEDBACK_BUFFER, 0, GLsizeiptr(count * sizeof(glm::vec4)), out.data());
+	glBindBuffer(GL_TRANSFORM_FEEDBACK_BUFFER, 0);
+	glDeleteBuffers(1, &buffer);
 	return true;
 }
 

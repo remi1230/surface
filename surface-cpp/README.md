@@ -115,6 +115,38 @@ Les shaders de déformation (« Éditer la déformation... ») fonctionnent de l
 le code entre `float result = 0.0;` et `return result;` est appliqué par Ctrl+S, remplace
 l'équation de déformation, et est enregistré dans `~/.local/share/surface/normal_shaders.json`.
 
+## Courbures
+
+La section **Courbure** du panneau calcule, sur le GPU, les courbures de la surface affichée
+(vagues et déformation comprises) : courbure de Gauss K, courbure moyenne H, courbures
+principales κ1 ≥ κ2 et leurs directions. Elles sont positives quand la surface se referme du côté
+opposé à sa normale (sphère aux normales sortantes : K = 1/r², H = 1/r).
+- **Surface paramétrée** : différences centrées sur le point final, au pas de la grille mais jamais
+  moins de 1/64 du domaine (sin et cos des GPU ont une erreur absolue d'environ 1e-6, divisée par
+  h² dans une dérivée seconde) ; **implicite** : hessienne de f (exacte par pixel en lancer de
+  rayons) ; **OBJ importé** : différences sur les sommets voisins de la grille.
+- **Afficher** : la couleur du shader, ou K et H (palette bleu / rouge), κ1, κ2, l'**indice de
+  forme** de Koenderink (creux, gouttière, selle, crête, dôme, indépendant de l'échelle) ou
+  l'**intensité** de courbure ; l'éclairage garde le relief. L'**échelle automatique** prend le
+  95e percentile de la valeur affichée (relu sur le GPU quand la scène change) ; une légende
+  graduée s'affiche en bas à droite.
+- **Repères** : lignes paraboliques (K = 0, frontière entre bols et selles), lignes de niveau,
+  ombilics (κ1 = κ2, en magenta), par-dessus n'importe quel mode.
+- **Mesurer la surface** : aire, ∫K dA / 2π, caractéristique d'Euler V - E + F du maillage (coutures
+  et pôles soudés d'après la structure de la grille) et topologie : genre d'une surface fermée
+  orientable (sphère 0, tore 1), nombre de bonnets croisés d'une surface non orientable
+  (bouteille de Klein : 2), bord. Gauss-Bonnet : ∫K dA / 2π = χ pour une surface fermée.
+- **Lignes de courbure** (surfaces paramétrées) : lignes qui suivent les directions principales
+  (orange κ1, bleu κ2), tracées depuis des germes répartis sur le domaine à travers les coutures,
+  régulièrement espacées ; elles s'effacent quand la géométrie change.
+
+Le code couleur peut lire les courbures : `curvK()`, `curvH()`, `curvK1()`, `curvK2()`,
+`curvDir()`, `curvShape()`, `curvedness()` et l'échelle `curvScale` (onglet Référence de
+l'éditeur). Elles ne sont calculées que si le shader s'en sert ou si la section Courbure affiche
+quelque chose (le vertex shader évalue alors la surface 27 fois par sommet). Cinq shaders du
+catalogue les utilisent (`data/curvature_shaders.json`, propres à la version C++) : Courbure de
+Gauss, Indice de forme, Gravure principale, Relief de courbure, Isolignes de courbure moyenne.
+
 ## Scènes, export, historique et vidéo
 
 - **Fichier > Ouvrir une scène** (Ctrl+O) lit les JSON de la version web (mêmes règles
@@ -228,7 +260,7 @@ ctest --test-dir build --output-on-failure
   doivent compiler sur le GPU, et les erreurs doivent être signalées à la bonne ligne des éditeurs.
 - `shader_library` : enregistrement, rechargement et rétablissement des shaders modifiés ; création,
   renommage (noms uniques, premier commentaire réécrit), suppression des shaders d'origine et leur
-  restauration avec leurs changements, le dernier shader gardé ; favoris
+  restauration avec leurs changements, le dernier shader gardé ; catalogue complémentaire ; favoris
   (enregistrement, renommage) et recherche de la galerie (mots, casse, accents).
 - `gallery` : sur un shader couleur sur six (et Skeleton, le plus clairsemé), chaque vignette
   montre la surface, et elles diffèrent d'un shader à l'autre ; une scène changée redessine sans recompiler, une équation changée
@@ -243,6 +275,11 @@ ctest --test-dir build --output-on-failure
   partiels d'un pavé tactile), la fenêtre ne défile pas sous un curseur mais ailleurs ; pas ronds ;
   une fenêtre glissée au-delà du coin de l'écran s'y arrête, son contenu restant sous sa barre de titre,
   et deux fenêtres ancrées ensemble s'arrêtent au bord avec leur nœud d'ancrage.
+- `curvature` : sphère (K = 1/4 partout hors des pôles), tore (K de -1/(e - 1) à 1/(e + 1)), plan,
+  sphère et tore implicites, sphère importée en OBJ ; mesures (aire, ∫K dA / 2π, χ de la sphère, du
+  tore, du plan, bouteille de Klein fermée non orientable) ; lignes de courbure du tore (méridiens
+  de longueur 2π, parallèles) ; shaders qui lisent les courbures, en maillage, en lancer de rayons
+  et en aperçu.
 - `editor` : Ctrl+D (ligne, dernière ligne, sélection sur une ou plusieurs lignes, texte accentué,
   un seul Ctrl+Z) et tri des suggestions d'auto-complétion.
 - `walk` : le marcheur sur des surfaces analytiques (coutures du tore et du ruban de Möbius,
@@ -251,7 +288,7 @@ ctest --test-dir build --output-on-failure
   (symétrie, translation), OBJ/STL cohérents, et une prise vidéo réelle contient exactement
   les images envoyées (vérifié avec ffprobe).
 
-L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces dix
+L'intégration continue GitLab (`.gitlab-ci.yml` à la racine du dépôt) compile et lance ces onze
 suites à chaque push qui modifie `surface-cpp/` ou `.gitlab-ci.yml`, sur Ubuntu 26.04. Le runner n'a pas de GPU : `forms_compile` et
 `gpu_export` y tournent avec le rendu logiciel de Mesa (llvmpipe) dans un serveur X virtuel.
 Pour reproduire ces conditions en local :

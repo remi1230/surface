@@ -28,6 +28,9 @@ struct PanelActions {
 	bool toggleWalk = false;
 	bool fullscreenTake = false;
 	bool useEquations = false;      ///< Quitter le maillage GLSL pour revenir aux équations
+	bool measureSurface = false;    ///< Section Courbure : aire, Gauss-Bonnet, topologie
+	bool traceCurvatureLines = false;
+	bool clearCurvatureLines = false;
 };
 
 /** Données affichées par le panneau, en lecture seule. */
@@ -50,6 +53,9 @@ struct PanelInfo {
 	float fps;
 	unsigned implicitTriangles;          ///< Triangles du maillage implicite
 	const std::string& implicitLimit;    ///< Message si le maillage implicite est tronqué
+	const std::string& surfaceReport;    ///< Résultat de « Mesurer la surface » (vide avant)
+	bool curvatureLinesShown;            ///< Lignes de courbure tracées
+	bool curvatureLinesAvailable;        ///< Tracé possible (surface paramétrée)
 };
 
 /**

@@ -82,6 +82,7 @@ uniform float U;
 #define time t
 
 #include "fragment_utils.glsl"
+#include "curvature_frag.glsl"
 //@ACCESSORS@
 // Fonctions écrites par l'utilisateur dans l'éditeur (zone libre avant main()).
 //@USER_FUNCTIONS@
@@ -99,4 +100,8 @@ void main() {
 //@EQ_INIT@
 //@BODY@
 
+#ifdef CURVATURE
+	// Section Courbure : couleur de la courbure et repères, avant l'éclairage du pied.
+	col = curvatureView(col);
+#endif
 #include "fragment_footer.glsl"

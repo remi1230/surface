@@ -17,12 +17,17 @@ std::string ShaderLibrary::defaultUserPath(const std::string& fileName) {
 	return (base / "surface" / fileName).string();
 }
 
-void ShaderLibrary::load(const std::string& builtinPath, const std::string& userPath) {
+void ShaderLibrary::load(const std::string& builtinPath, const std::string& userPath, const std::string& extraBuiltinPath) {
 	items_.clear();
 	deleted_.clear();
 	builtinPath_ = builtinPath;
+	extraBuiltinPath_ = extraBuiltinPath;
 	userPath_ = userPath;
-	const std::vector<ShaderEntry> builtin = loadShaderEntries(builtinPath);
+	std::vector<ShaderEntry> builtin = loadShaderEntries(builtinPath);
+	if (!extraBuiltinPath.empty()) {
+		const std::vector<ShaderEntry> extra = loadShaderEntries(extraBuiltinPath);
+		builtin.insert(builtin.end(), extra.begin(), extra.end());
+	}
 
 	json user = json::object();
 	if (std::ifstream in(userPath_); in) {
@@ -162,5 +167,5 @@ void ShaderLibrary::restoreDeleted() {
 	for (auto& [key, item] : deleted_) items_.push_back(std::move(item));
 	deleted_.clear();
 	save();
-	load(builtinPath_, userPath_);   // les shaders reviennent à leur place dans le catalogue
+	load(builtinPath_, userPath_, extraBuiltinPath_);   // les shaders reviennent à leur place dans le catalogue
 }

@@ -17,8 +17,9 @@
  */
 class ShaderLibrary {
 public:
-	/// Charge le catalogue d'origine puis les changements de l'utilisateur ; lève en cas d'erreur.
-	void load(const std::string& builtinPath, const std::string& userPath);
+	/// Charge le catalogue d'origine (plus un catalogue complémentaire facultatif, propre à la
+	/// version C++) puis les changements de l'utilisateur ; lève en cas d'erreur.
+	void load(const std::string& builtinPath, const std::string& userPath, const std::string& extraBuiltinPath = "");
 
 	size_t size() const { return items_.size(); }
 	const std::string& name(size_t i) const { return items_[i].name; }
@@ -72,5 +73,6 @@ private:
 	std::vector<Item> items_;
 	std::map<std::string, Item> deleted_;   ///< Shaders d'origine supprimés (avec leurs changements), par nom d'origine
 	std::string builtinPath_;
+	std::string extraBuiltinPath_;
 	std::string userPath_;
 };

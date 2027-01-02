@@ -480,6 +480,49 @@ PanelActions drawSurfacePanel(SurfaceParams& params, ShadingParams& shading, Vie
 		drag("U", shading.U, kDefaults.shading.U, 0.01f);
 	}
 
+	// ---------------- Courbure ----------------
+	if (ImGui::CollapsingHeader("Courbure")) {
+		CurvatureSettings& c = view.curvature;
+		static const char* kModes[] = {"Couleur du shader", "Courbure de Gauss K", "Courbure moyenne H",
+			"Courbure principale max κ1", "Courbure principale min κ2", "Indice de forme", "Intensité de courbure"};
+		int mode = int(c.mode);
+		if (ImGui::Combo("Afficher", &mode, kModes, IM_ARRAYSIZE(kModes))) c.mode = CurvatureMode(mode);
+		ImGui::SetItemTooltip("K > 0 en bol, < 0 en selle ; H = 0 sur une surface minimale ;\n"
+			"indice de forme : creux, gouttière, selle, crête, dôme (indépendant de l'échelle).");
+		ImGui::Checkbox("Échelle automatique", &c.autoScale);
+		ImGui::SetItemTooltip("La palette va jusqu'au 95e percentile de la valeur affichée sur la surface.");
+		ImGui::BeginDisabled(c.autoScale);
+		drag("Échelle##curv", c.scale, kDefaults.view.curvature.scale, std::max(c.scale * 0.01f, 1e-4f), 1e-4f, 1e6f);
+		ImGui::EndDisabled();
+		ImGui::SetItemTooltip("Courbure au bout de la palette (K se compare à son carré).");
+		ImGui::Checkbox("Lignes paraboliques (K = 0)", &c.parabolicLines);
+		ImGui::SameLine();
+		ImGui::Checkbox("Ombilics", &c.umbilics);
+		ImGui::SetItemTooltip("Points où κ1 = κ2 (toute direction est principale), en magenta.");
+		ImGui::BeginDisabled(c.mode == CurvatureMode::Shader || c.mode == CurvatureMode::ShapeIndex);
+		ImGui::Checkbox("Lignes de niveau", &c.levelLines);
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(ImGui::CalcItemWidth() * 0.5f);
+		slider("Écart##levels", c.levelSpacing, kDefaults.view.curvature.levelSpacing, 0.05f, 1.0f, "%.2f");
+		ImGui::EndDisabled();
+		ImGui::Checkbox("Légende", &c.legend);
+
+		ImGui::Separator();
+		if (ImGui::Button("Mesurer la surface")) actions.measureSurface = true;
+		ImGui::SetItemTooltip("Aire, intégrale de K (Gauss-Bonnet) et topologie de la surface affichée (une copie).");
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!info.curvatureLinesAvailable);
+		if (ImGui::Button(info.curvatureLinesShown ? "Retracer les lignes" : "Lignes de courbure")) actions.traceCurvatureLines = true;
+		ImGui::EndDisabled();
+		ImGui::SetItemTooltip(info.curvatureLinesAvailable ? "Trace les lignes qui suivent les directions principales (κ1 et κ2)."
+			: "Surfaces paramétrées seulement (pas implicites ni importées).");
+		if (info.curvatureLinesShown) {
+			ImGui::SameLine();
+			if (ImGui::SmallButton("Effacer")) actions.clearCurvatureLines = true;
+		}
+		if (!info.surfaceReport.empty()) ImGui::TextWrapped("%s", info.surfaceReport.c_str());
+	}
+
 	// ---------------- Lumière ----------------
 	if (ImGui::CollapsingHeader("Lumière")) {
 		ImGui::Checkbox("Lampe", &shading.islight);

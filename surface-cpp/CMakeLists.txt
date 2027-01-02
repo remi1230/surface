@@ -81,6 +81,8 @@ add_library(surface_core STATIC
 	src/core/Walk.cpp
 	src/core/Favorites.cpp
 	src/core/Examples.cpp
+	src/core/Curvature.cpp
+	src/core/CurvatureLines.cpp
 )
 target_include_directories(surface_core PUBLIC src)
 target_link_libraries(surface_core PUBLIC glm::glm nlohmann_json::nlohmann_json)
@@ -107,6 +109,7 @@ add_executable(surface
 	src/render/SceneHelpers.cpp
 	src/render/WalkRenderer.cpp
 	src/app/AppWalk.cpp
+	src/app/AppCurvature.cpp
 )
 target_link_libraries(surface PRIVATE surface_core imgui textedit glfw PkgConfig::EPOXY OpenGL::GL)
 target_compile_definitions(surface PRIVATE
@@ -191,6 +194,20 @@ target_compile_definitions(test_gallery PRIVATE
 	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
 add_test(NAME gallery COMMAND test_gallery)
+
+add_executable(test_curvature
+	tests/test_curvature.cpp
+	src/gl/ShaderProgram.cpp
+	src/render/OrbitCamera.cpp
+	src/render/SurfaceMesh.cpp
+	src/render/ImplicitMesher.cpp
+)
+target_link_libraries(test_curvature PRIVATE surface_core glfw PkgConfig::EPOXY OpenGL::GL)
+target_compile_definitions(test_curvature PRIVATE
+	SURFACE_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/shaders"
+	SURFACE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+)
+add_test(NAME curvature COMMAND test_curvature)
 
 add_executable(test_editor tests/test_editor.cpp src/ui/ShaderEditor.cpp)
 target_link_libraries(test_editor PRIVATE surface_core textedit imgui)

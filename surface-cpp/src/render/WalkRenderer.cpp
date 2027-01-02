@@ -86,11 +86,15 @@ void WalkRenderer::drawColored(const std::vector<ColorVertex>& vertices, GLenum 
 }
 
 void WalkRenderer::drawTrace(const std::vector<Walk::RibbonVertex>& ribbon, const glm::mat4& viewProjection) {
+	drawRibbon(ribbon, glm::vec3(kPlayerColor), viewProjection);
+}
+
+void WalkRenderer::drawRibbon(const std::vector<Walk::RibbonVertex>& ribbon, const glm::vec3& color, const glm::mat4& viewProjection) {
 	if (ribbon.size() < 4) return;
 	std::vector<ColorVertex> tris;
 	tris.reserve(ribbon.size() / 4 * 6);
 	for (size_t s = 0; s + 3 < ribbon.size(); s += 4) {
-		auto vtx = [&](size_t k) { return ColorVertex{ribbon[k].position, glm::vec4(glm::vec3(kPlayerColor), ribbon[k].alpha)}; };
+		auto vtx = [&](size_t k) { return ColorVertex{ribbon[k].position, glm::vec4(color, ribbon[k].alpha)}; };
 		for (size_t k : {s, s + 1, s + 2, s, s + 2, s + 3}) tris.push_back(vtx(k));
 	}
 	// Deux passes complémentaires : devant la surface (pleine), derrière (atténuée, GL_GREATER).

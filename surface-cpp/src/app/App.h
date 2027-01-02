@@ -8,6 +8,8 @@
 #include <glm/gtc/constants.hpp>
 #include <nlohmann/json.hpp>
 
+#include "core/Curvature.h"
+#include "core/CurvatureLines.h"
 #include "core/Examples.h"
 #include "core/Favorites.h"
 #include "core/Forms.h"
@@ -62,6 +64,13 @@ private:
 	void applyGeometryEditor();
 	void handleGeometryEditorActions(const ShaderEditorActions& actions);
 	void useEquations();
+	// Section Courbure
+	/// Calcul des courbures si la section les affiche, et échelle automatique (relevé 4 fois par seconde).
+	void updateCurvature(double now);
+	void measureSurface();
+	void traceCurvatureLines();
+	void drawCurvatureLines(const glm::mat4& viewProjection);
+	void drawCurvatureLegend();
 	/// « Recadrer la caméra » : orientation de la forme et cible remise au centre du maillage.
 	void recenterCamera();
 	void renderScene(const glm::mat4& projection);
@@ -171,6 +180,14 @@ private:
 	std::unique_ptr<SceneHelpers> helpers_;
 	struct ImFont* codeFont_ = nullptr;
 	glm::vec3 importCenter_{0.0f};   ///< Centre de la boîte englobante du maillage importé
+
+	// Section Courbure
+	std::string surfaceReport_;            ///< Résultat de « Mesurer la surface »
+	std::string curvatureScaleKey_;        ///< Scène du dernier relevé de l'échelle automatique
+	double lastCurvaturePoll_ = -1.0;
+	std::vector<CurvatureLine> curvatureLines_;
+	std::string curvatureLinesKey_;        ///< Géométrie des lignes tracées (effacées quand elle change)
+	float curvatureLinesScale_ = 1.0f;     ///< Taille de la surface au tracé (largeur des rubans)
 
 	// Exemples du menu Fichier
 	ExampleLibrary examples_;

@@ -49,6 +49,8 @@ EditorParts extractEditorShaderParts(const std::string& text);
 
 /// Le code couleur lit-il l'équation du maillage (eqPos, eqX..., eqx...) ?
 bool usesEquation(const std::string& code);
+/// Le code couleur lit-il les courbures (curvK(), curvH()... de curvature_frag.glsl) ?
+bool usesCurvature(const std::string& code);
 
 /**
  * Assemble le shader de fragment complet. Des directives `#line` alignent les

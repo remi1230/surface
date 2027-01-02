@@ -137,7 +137,9 @@ bool App::init() {
 
 	// Shaders couleur : catalogue web + modifications de l'utilisateur.
 	try {
-		shaders_.load(std::string(SURFACE_DATA_DIR) + "/fragment_shaders.json", ShaderLibrary::defaultUserPath("fragment_shaders.json"));
+		// Catalogue de la version web, puis les shaders de courbure propres à la version C++.
+		shaders_.load(std::string(SURFACE_DATA_DIR) + "/fragment_shaders.json", ShaderLibrary::defaultUserPath("fragment_shaders.json"),
+			std::string(SURFACE_DATA_DIR) + "/curvature_shaders.json");
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
@@ -149,7 +151,7 @@ bool App::init() {
 		const std::string dir = SURFACE_SHADER_DIR;
 		std::string header = readTextFile(dir + "/surface.frag.glsl");
 		header = header.substr(0, header.find("#include \"fragment_utils.glsl\""));
-		editor_.setReference(header + readTextFile(dir + "/fragment_utils.glsl"));
+		editor_.setReference(header + readTextFile(dir + "/fragment_utils.glsl") + "\n" + readTextFile(dir + "/curvature_frag.glsl"));
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "%s\n", e.what());
 	}
@@ -356,6 +358,7 @@ void App::renderScene(const glm::mat4& projection) {
 	glClearColor(view_.background.r, view_.background.g, view_.background.b, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	surface_->draw(params_, shading_, view_, camera_, projection);
+	if (!curvatureLines_.empty()) drawCurvatureLines(projection * camera_.view());
 	if (!helpers_) helpers_ = std::make_unique<SceneHelpers>();
 	if (!cinema_.active) helpers_->draw(view_.helpers, projection * camera_.view(), view_.background);
 
@@ -670,7 +673,8 @@ void App::drawInterface(bool recording) {
 		surface_->hasDeformationCode(), recording, stopRequested_, sceneMeta_.uvToXy,
 		surface_->positionOverride().has_value(), importedName_, travelling_.active, walking_,
 		recorder_ ? recorder_->frameCount() : 0, ImGui::GetIO().Framerate,
-		surface_->implicitTriangles(), surface_->implicitLimit()};
+		surface_->implicitTriangles(), surface_->implicitLimit(), surfaceReport_, !curvatureLines_.empty(),
+		!surface_->implicitMode(params_) && !surface_->importedMode()};
 	PanelActions actions = drawSurfacePanel(params_, shading_, view_, video_, info);
 	if (actions.toggleUvToXy) {
 		sceneMeta_.uvToXy = !sceneMeta_.uvToXy;
@@ -700,6 +704,9 @@ void App::drawInterface(bool recording) {
 		showGeometryEditor_ = true;
 	}
 	if (actions.useEquations) useEquations();
+	if (actions.measureSurface) measureSurface();
+	if (actions.traceCurvatureLines) traceCurvatureLines();
+	if (actions.clearCurvatureLines) curvatureLines_.clear();
 	// Taper une équation de déformation remplace le code de l'éditeur (comme le web).
 	if (actions.clearDeformCode && surface_->hasDeformationCode()) {
 		surface_->setDeformationCode(params_, std::nullopt, 1);
@@ -745,6 +752,7 @@ void App::run() {
 		// La prise plein écran masque toute l'interface (cinemaHideOverlays).
 		if (!cinema_.active) {
 			drawInterface(recording);
+			drawCurvatureLegend();
 			drawWalkHud();
 			drawHistoryBar();
 			drawNotification(now);
@@ -759,6 +767,7 @@ void App::run() {
 		pollHistory(now);
 		handleCameraInput(dt);
 
+		updateCurvature(now);
 		processThumbnails();
 
 		int fbw, fbh;

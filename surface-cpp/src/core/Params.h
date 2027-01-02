@@ -130,6 +130,26 @@ struct HelperSettings {
 	int gridSize = 5;      ///< glo.params.gridScaleValue : lignes de -size à +size
 };
 
+/** Ce que la section Courbure affiche à la place de la couleur du shader. */
+enum class CurvatureMode { Shader, Gauss, Mean, MaxPrincipal, MinPrincipal, ShapeIndex, Curvedness };
+
+/** Section Courbure : mode, échelle de la palette et repères superposés. */
+struct CurvatureSettings {
+	CurvatureMode mode = CurvatureMode::Shader;
+	bool autoScale = true;        ///< Échelle = 95ᵉ percentile de la valeur affichée sur la surface
+	float scale = 1.0f;           ///< Courbure de référence (bout de la palette) ; K se compare à scale²
+	bool parabolicLines = false;  ///< Lignes paraboliques (K = 0)
+	bool levelLines = false;      ///< Lignes de niveau de la valeur affichée
+	float levelSpacing = 0.25f;   ///< Écart des lignes de niveau, en fraction de l'échelle
+	bool umbilics = false;        ///< Ombilics (κ1 = κ2)
+	bool legend = true;           ///< Légende de la palette à l'écran
+
+	/// Quelque chose à afficher : les courbures doivent être calculées.
+	bool active() const { return mode != CurvatureMode::Shader || parabolicLines || umbilics; }
+	/// Bits des repères pour le shader (1 paraboliques, 2 niveaux, 4 ombilics).
+	int overlayBits() const { return (parabolicLines ? 1 : 0) | (levelLines && mode != CurvatureMode::Shader ? 2 : 0) | (umbilics ? 4 : 0); }
+};
+
 /** État d'affichage non sérialisé (temps, fil de fer, couleurs). */
 struct ViewState {
 	AutoRotate rotateType = AutoRotate::None;
@@ -143,6 +163,7 @@ struct ViewState {
 	float eps = 0.001f;   ///< Pas des différences finies pour les normales
 	glm::vec3 firstPoint{1.0f, 0.0f, 0.0f};   ///< glo.firstPoint (sphérique/cylindrique)
 	glm::vec3 background = {0.1269f, 0.1269f, 0.1669f};   ///< defaultTheme.pickerColorBackground
+	CurvatureSettings curvature;
 	/// Cadenas des pas u et v : liés, ils gardent leur rapport stepsV / stepsU.
 	bool lockSteps = false;
 	float stepsRatio = 1.0f;

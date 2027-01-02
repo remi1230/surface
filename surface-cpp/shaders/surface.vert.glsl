@@ -47,6 +47,12 @@ out vec2 vUVParams;
 #ifdef IMPLICIT_MESH
 out vec3 vImplicitPos;   // position avant symétrie : u, v se calculent par fragment
 #endif
+#ifdef CURVATURE
+// Courbures de la surface affichée (section Courbure, fonctions curvK()... du shader couleur).
+out vec4 vCurvature;   // K, H, κ1, κ2
+out vec3 vCurvDir;     // direction principale de κ1 (repère monde)
+uniform vec2 uCurvStep;    // pas des dérivées secondes en u et v (x : dans l'espace, pour une implicite)
+#endif
 
 #if defined(IMPORTED_MESH) || defined(IMPLICIT_MESH)
 // Maillage importé (createImportVertexShader) : positions et normales lues dans le fichier,
@@ -214,6 +220,64 @@ float computeDeformation(float u, float v, vec3 pos, vec3 norm) {
 	//@DEFORMATION_CODE@
 }
 
+// ============================================================
+// ROTATION DE LA NORMALE, VAGUES ET DÉFORMATION — à partir d'un point et de sa normale
+// ============================================================
+vec3 deformPoint(vec3 pos, vec3 normal, float u, float v) {
+	float i = aIndex.x;
+	float j = aIndex.y;
+	// ETAPE 3a : rotation utilisateur de la normale de déformation
+	vec3 deformNormal = normal;
+	//@NORMAL_ROTATION@
+
+	// ETAPE 3b : vagues le long des normales
+	pos = applyNormDeformation(pos, deformNormal);
+
+	// ETAPE 4 : déformation le long de la normale (si activée)
+	if (deformationEnabled == 1) pos += deformNormal * (computeDeformation(u, v, pos, deformNormal) * scaleNorm);
+	return pos;
+}
+
+#if !defined(IMPORTED_MESH) && !defined(IMPLICIT_MESH)
+/// Point affiché de la surface paramétrée en (u, v) : équations, symétrie, normale par
+/// différences finies, puis vagues et déformation. `normal` : normale avant déformation.
+vec3 finalPoint(float u, float v, float i, float j, out vec3 normal) {
+	// ETAPE 1 et 2 : position au point (u, v), puis symétrisation (rotation des copies)
+	vec3 pos = applySymmetry(computePosition(u, v, i, j));
+
+	// ETAPE 3 : normale par différences finies
+	vec3 posU = applySymmetry(computePosition(u + eps, v, i, j));
+	vec3 posV = applySymmetry(computePosition(u, v + eps, i, j));
+	normal = normalize(cross((posU - pos) / eps, (posV - pos) / eps));
+	if (any(isnan(normal)) || any(isinf(normal))) {
+		float posLen = length(pos);
+		normal = posLen > 0.001 ? pos / posLen : vec3(0.0, 1.0, 0.0);
+	}
+	return deformPoint(pos, normal, u, v);
+}
+#endif
+
+#if defined(IMPLICIT_MESH) && defined(CURVATURE)
+#include "implicit_field.glsl"
+#endif
+#ifdef CURVATURE
+#include "curvature.glsl"
+
+/// Direction principale vers le repère monde (nulle si elle n'existe pas).
+vec3 worldDirection(vec3 dir) {
+	return dot(dir, dir) > 0.0 ? normalize((world * vec4(dir, 0.0)).xyz) : vec3(0.0);
+}
+#endif
+
+#if defined(IMPORTED_MESH) && defined(CURVATURE)
+/// Sommet (i, j) de la grille importée, indices ramenés dans la grille.
+vec3 importedPoint(int i, int j) {
+	int row = int(uStepsV) + 1;
+	int base = 3 * (clamp(i, 0, int(uStepsU)) * row + clamp(j, 0, int(uStepsV)));
+	return vec3(importedPositions[base], importedPositions[base + 1], importedPositions[base + 2]);
+}
+#endif
+
 void main() {
 	int row = int(uStepsV) + 1;
 #if defined(IMPLICIT_MESH)
@@ -247,6 +311,15 @@ void main() {
 	u = atan(pos.y, pos.x);
 	v = atan(pos.z, length(pos.xy));
 	vImplicitPos = pos;
+#ifdef CURVATURE
+	{
+		// Courbures du champ f (la symétrie, rigide, ne les change pas ; la direction la suit).
+		vec3 g, dir;
+		mat3 hs = fieldHessian(pos, uCurvStep.x, g);
+		vCurvature = implicitCurvature(g, hs, dir);
+		vCurvDir = worldDirection(applySymmetry(pos + dir) - applySymmetry(pos));
+	}
+#endif
 	// Symétrie : la normale suit la rotation de la copie.
 	vec3 tip = applySymmetry(pos + normal);
 	pos = applySymmetry(pos);
@@ -263,41 +336,49 @@ void main() {
 		float posLen = length(pos);
 		normal = posLen > 0.001 ? pos / posLen : vec3(0.0, 1.0, 0.0);
 	}
-#else
-	// ETAPE 1 : position au point (u, v)
-	vec3 pos = computePosition(u, v, i, j);
-
-	// ETAPE 2 : symétrisation (rotation des copies)
-	pos = applySymmetry(pos);
-
-	// ETAPE 3 : normale par différences finies
-	vec3 posU = applySymmetry(computePosition(u + eps, v, i, j));
-	vec3 posV = applySymmetry(computePosition(u, v + eps, i, j));
-
-	vec3 tangentU = (posU - pos) / eps;
-	vec3 tangentV = (posV - pos) / eps;
-
-	vec3 normal = normalize(cross(tangentU, tangentV));
-
-	if (any(isnan(normal)) || any(isinf(normal))) {
-		float posLen = length(pos);
-		normal = posLen > 0.001 ? pos / posLen : vec3(0.0, 1.0, 0.0);
+#ifdef CURVATURE
+	{
+		// Courbures de la grille importée, par différences sur les sommets voisins (pas : un indice).
+		int ii = int(i + 0.5), jj = int(j + 0.5);
+		vec3 pu1 = importedPoint(ii + 1, jj), pu0 = importedPoint(ii - 1, jj);
+		vec3 pv1 = importedPoint(ii, jj + 1), pv0 = importedPoint(ii, jj - 1);
+		mat3 m = mat3(world);
+		vec3 Pu = m * (pu1 - pu0) * 0.5, Pv = m * (pv1 - pv0) * 0.5;
+		vec3 Puu = m * (pu1 - 2.0 * pos + pu0), Pvv = m * (pv1 - 2.0 * pos + pv0);
+		vec3 Puv = m * (importedPoint(ii + 1, jj + 1) - importedPoint(ii + 1, jj - 1) - importedPoint(ii - 1, jj + 1) + importedPoint(ii - 1, jj - 1)) * 0.25;
+		vec3 dir;
+		vCurvature = parametricCurvature(Pu, Pv, Puu, Puv, Pvv, dir);
+		vCurvDir = dot(dir, dir) > 0.0 ? normalize(dir) : vec3(0.0);
 	}
 #endif
-
-	// ETAPE 3a : rotation utilisateur de la normale de déformation
-	vec3 deformNormal = normal;
-	//@NORMAL_ROTATION@
-
-	// ETAPE 3b : vagues le long des normales
-	pos = applyNormDeformation(pos, deformNormal);
-
-	// ETAPE 4 : déformation le long de la normale (si activée)
-	vec3 finalPosition = pos;
-	if (deformationEnabled == 1) {
-		float deform = computeDeformation(u, v, pos, deformNormal) * scaleNorm;
-		finalPosition = pos + deformNormal * deform;
+#else
+	vec3 normal;
+	vec3 finalPosition = finalPoint(u, v, i, j, normal);
+#ifdef CURVATURE
+	{
+		// Courbures de la surface affichée (vagues et déformation comprises) : différences
+		// centrées sur le point final, aux pas uCurvStep, dans le repère monde.
+		float hu = uCurvStep.x, hv = uCurvStep.y;
+		vec3 n;
+		vec3 pu1 = finalPoint(u + hu, v, i, j, n), pu0 = finalPoint(u - hu, v, i, j, n);
+		vec3 pv1 = finalPoint(u, v + hv, i, j, n), pv0 = finalPoint(u, v - hv, i, j, n);
+		vec3 ppp = finalPoint(u + hu, v + hv, i, j, n), ppm = finalPoint(u + hu, v - hv, i, j, n);
+		vec3 pmp = finalPoint(u - hu, v + hv, i, j, n), pmm = finalPoint(u - hu, v - hv, i, j, n);
+		mat3 m = mat3(world);
+		vec3 Pu = m * (pu1 - pu0) / (2.0 * hu), Pv = m * (pv1 - pv0) / (2.0 * hv);
+		vec3 Puu = m * (pu1 - 2.0 * finalPosition + pu0) / (hu * hu);
+		vec3 Pvv = m * (pv1 - 2.0 * finalPosition + pv0) / (hv * hv);
+		vec3 Puv = m * (ppp - ppm - pmp + pmm) / (4.0 * hu * hv);
+		vec3 dir;
+		vCurvature = parametricCurvature(Pu, Pv, Puu, Puv, Pvv, dir);
+		vCurvDir = dot(dir, dir) > 0.0 ? normalize(dir) : vec3(0.0);
 	}
+#endif
+#endif
+
+#if defined(IMPORTED_MESH) || defined(IMPLICIT_MESH)
+	vec3 finalPosition = deformPoint(pos, normal, u, v);
+#endif
 
 	// ETAPE 5 : sorties
 	gl_Position = worldViewProjection * vec4(finalPosition, 1.0);
